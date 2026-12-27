@@ -5,6 +5,7 @@
   "description": "Browser tooling for the Nuremberg internship assessment",
   "devDependencies": {
     "playwright": "1.66.1",
-    "supabase": "3.8.0"
+    "supabase": "3.8.0",
+    "wrangler": "4.177.0"
   }
 }
