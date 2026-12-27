@@ -1,3 +1,4 @@
+import {drawer} from './rail.js'
 import {setupMicrophone} from './microphone.js'
 import {paintCity} from './city.js'
 import {showResult} from './result.js'
@@ -64,7 +65,7 @@ health()
 setupMicrophone(status)
 
 // The compact rail and the off-canvas drawer have independent states.
-const compact = matchMedia('(max-width: 900px)')
+
 const phone = matchMedia('(max-width: 760px)')
 const pipeline = document.querySelector('.pipeline')
 function orderPanels() {
@@ -74,43 +75,6 @@ function orderPanels() {
 }
 phone.onchange = orderPanels
 orderPanels()
-function drawer(open) {
-  document.body.classList.toggle('drawer', open)
-  document.querySelector('.workspace').inert = open
-  document.querySelector('.skip').inert = open
-  el('nav').setAttribute('aria-expanded', compact.matches ? open : !document.body.classList.contains('fold'))
-  if (open) el('closeNav').focus()
-}
-function closeNav() {
-  drawer(false)
-  el('nav').focus()
-}
-el('nav').onclick = () => {
-  if (compact.matches) return drawer(true)
-  document.body.classList.add('switching')
-  document.body.classList.toggle('fold')
-  drawer(false)
-}
-document.querySelector('.workspace').ontransitionend = event => {
-  if (event.propertyName === 'margin-left') document.body.classList.remove('switching')
-}
-compact.onchange = () => {
-  document.body.classList.remove('switching')
-  drawer(false)
-}
-drawer(false)
-el('closeNav').onclick = el('shade').onclick = closeNav
-document.addEventListener('keydown', event => {
-  if (!document.body.classList.contains('drawer')) return
-  if (event.key === 'Escape') closeNav()
-  if (event.key === 'Tab') {
-    const first = el('closeNav'), last = document.querySelector('.environment')
-    if (document.activeElement === (event.shiftKey ? first : last)) {
-      event.preventDefault()
-      ;(event.shiftKey ? last : first).focus()
-    }
-  }
-})
 function navigation() {
   document.querySelectorAll('aside a').forEach(a => {
     if (a.hash === (location.hash || '#overview')) a.setAttribute('aria-current', 'page')
@@ -120,6 +84,7 @@ function navigation() {
 window.addEventListener('hashchange', navigation)
 document.querySelectorAll('aside a').forEach(a => a.onclick = () => {
   drawer(false)
+  if (!a.hash) return
   const target = document.querySelector(a.hash)
   target.tabIndex = -1
   target.focus()

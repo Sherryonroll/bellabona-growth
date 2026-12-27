@@ -81,6 +81,26 @@ def submission(campaign):
             "submission": str(uuid4())}
 
 
+async def test_crm_requires_session_csrf_and_survives_outage(setup, monkeypatch):
+    client, stub = setup
+    assert (await client.get("/crm")).status_code == 401
+    for path in ["crm/search", "crm/move"]:
+        assert (await client.post(BASE + path, json={})).status_code == 401
+    await login(client)
+    assert (await client.get("/crm")).status_code == 200
+    assert (await client.post(BASE + "crm/move", json={}, headers={"x-csrf-token": "no"})).status_code == 403
+    assert (await client.post(BASE + "crm/search", json={"admin": True})).status_code == 422
+
+    def offline(*args):
+        raise OSError("PRIVATE")
+
+    monkeypatch.setattr("app.crm.execute", offline)
+    response = await client.post(BASE + "crm/search", json={})
+    assert response.status_code == 503 and "PRIVATE" not in response.text
+    assert (await client.get("/")).status_code == 200
+    assert not stub.calls
+
+
 @pytest.mark.parametrize("city", ["", "one1", "<b>", "New  York", "a" * 49, 42])
 async def test_invalid_city(setup, city):
     client, _ = setup

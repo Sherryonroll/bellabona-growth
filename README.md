@@ -1,5 +1,7 @@
 # Bella&Bona Growth OS
 
+The [S2 setup and verification guide](docs/planner.md) covers the standalone bilingual Office Lunch Planner, loopback Compose PostgreSQL, Deno intake and private CRM. Start the stack before testing submissions. The console and calculator can run independently during an outage. No hosted deployment is configured.
+
 Private city-launch assessment. The internal dashboard starts in Nuremberg with Office Manager selected. The target is 20 qualified companies in 30 days. The four pipeline counts and three supporting counts under Stage definitions stay at zero. Synthetic tests never create leads.
 
 ## Run locally

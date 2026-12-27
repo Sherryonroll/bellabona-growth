@@ -11,6 +11,7 @@ from starlette.responses import Response
 from .access import Access, Boundary, failure
 from .campaign import CITIES, PERSONAS, Campaign, Change
 from .core import ROOT, Problem, Settings
+from .crm import router
 from .evidence import Analysis, scenarios
 from .intelligence import Intelligence
 from .ollama import Ollama
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.access = access
+    app.include_router(router)
     app.add_middleware(Boundary, settings=config, access=access)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
 
@@ -61,6 +63,10 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
             "campaign": session.campaign, "csrf": session.csrf, "cities": CITIES,
             "personas": PERSONAS, "scenarios": scenarios(session.campaign.city), "model": config.ollama_model,
         })
+
+    @app.get("/crm")
+    async def crm(request: Request) -> Response:
+        return templates.TemplateResponse(request, "crm.html", {"csrf": request.state.session.csrf})
 
     @app.get("/api/v1/health")
     async def health() -> dict:

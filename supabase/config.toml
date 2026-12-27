@@ -1,0 +1,15 @@
+project_id = "bellabona-s2"
+[api]
+port = 54321
+schemas = ["public"]
+[db]
+port = 54322
+major_version = 17
+[db.seed]
+enabled = false
+[studio]
+port = 54323
+[analytics]
+enabled = false
+[functions.intake]
+verify_jwt = false

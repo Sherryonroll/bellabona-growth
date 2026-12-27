@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bella&amp;Bona Office Lunch Planner</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="planner.mjs"></script>
+</head>
+<body>
+<a href="#controls" class="skip" data-en="Skip to planner">Zum Planer</a>
+<header><strong><img alt="" src="mark.svg" width="38" height="38">Bella&amp;Bona</strong>
+<span>Office Lunch Planner</span>
+<small data-en="Independent assessment demo">Unabhängige Assessment-Demo</small>
+<button id="lang" lang="en">English</button></header>
+<main>
+<section class="hero">
+<div><h1 data-en="What would lunch together cost your team?">Was kostet ein gemeinsames Mittagessen für Ihr Team?</h1>
+<p data-en="Estimate how many meals your team needs and what to budget for your contribution.">Berechnen Sie in wenigen Schritten, wie viele Mahlzeiten Ihr Team benötigt und mit welchem Zuschuss Sie planen können.</p></div>
+<img src="lunch.svg" width="510" height="290" alt="">
+</section>
+<div class="split">
+<section id="controls" tabindex="-1">
+<h2 data-en="Your office week">Ihre Bürowoche</h2>
+<a href="#estimate" id="jump"></a>
+<span class="sr" role="status" id="announce"></span>
+<div class="pair">
+<label><span data-en="City">Stadt</span><input id="city" autocomplete="off" maxlength="64" required value="Nürnberg"></label>
+<label><span data-en="People at this site">Teamgröße am Standort</span><input type="number" id="people" min="1" max="100000" required value="120"></label>
+</div>
+<table>
+<thead><tr><th data-en="Day">Tag</th><th data-en="In office">Vor Ort</th><th data-en="Delivery">Lieferung</th><th data-en="Covered">Versorgt</th><th data-en="Per day">Pro Tag</th></tr></thead>
+<tbody></tbody>
+</table>
+<p id="issue" role="alert"></p>
+<small data-en="Tick Covered for days with an existing lunch service. We exclude these days.">„Versorgt“ schließt Tage mit bestehendem Essensangebot aus.</small>
+<label class="slider"><span data-en="Participation (%)">Teilnahme (%)</span><input type="number" id="rate" min="0" max="100" step="0.01" value="40" required></label>
+<input id="slide" type="range" min="0" max="100" value="40" aria-label="Teilnahme">
+<div class="pair">
+<label><span data-en="Subsidy per meal (€)">Zuschuss pro Essen (€)</span><input id="sub" type="number" required min="0" max="7.9" step="0.01" value="3.00"></label>
+<label><span data-en="Weeks (1–52)">Wochen (1–52)</span><input id="weeks" type="number" required min="1" max="52" value="4"></label>
+</div>
+<small data-en="The calculator caps your contribution at the lowest assumed meal price (€7.90). This is not a tax limit.">Der Rechner begrenzt den Zuschuss auf 7,90 €, den niedrigsten angenommenen Essenspreis. Das ist keine steuerliche Grenze.</small>
+</section>
+<div>
+<section class="estimate" id="estimate" tabindex="-1">
+<h2 id="period"></h2>
+<div id="result"></div>
+<button id="cta" data-en="Get my tailored lunch plan">Persönlichen Lunchplan anfragen</button>
+</section>
+<details id="compare">
+<summary data-en="Compare participation levels">Teilnahmequoten vergleichen</summary>
+<p data-en="Illustrative totals for your planning period. All other inputs stay fixed.">Beispielwerte für Ihren Zeitraum. Alle anderen Angaben bleiben gleich.</p>
+<table><thead><tr><th data-en="Participation">Teilnahme</th><th data-en="Meals">Essen</th><th data-en="Subsidy">Zuschuss</th></tr></thead><tbody id="variants"></tbody></table>
+</details>
+<details open><summary data-en="How we estimate">So rechnen wir</summary>
+<p data-en="Assessment prices of €7.90–€10.40 per meal. We multiply attendance by participation and round to whole meals each day (halves up). Each week repeats. Fees and availability are unknown.">Annahme für die Demo sind 7,90–10,40 € pro Essen. Wir multiplizieren die Anwesenheit mit der Teilnahmequote und runden täglich auf ganze Essen (ab 0,5 auf). Jede Woche wiederholt sich. Gebühren und Verfügbarkeit sind unbekannt.</p></details>
+</div>
+</div>
+<section id="request" hidden>
+<h2 tabindex="-1" data-en="Request a lunch plan">Lunchplan anfragen</h2>
+<p id="context"></p>
+<p data-en="Fictional details only. This assessment stores your enquiry and a simulated task for internal review. Records are manually reviewed for deletion after 30 days. No sales contact or email.">Nur erfundene Angaben verwenden. Wir speichern die Anfrage und eine interne Demo-Aufgabe zur internen Prüfung. Nach 30 Tagen prüfen wir die Daten manuell zur Löschung. Keine Kontaktaufnahme oder E-Mail.</p>
+<form autocomplete="off" method="post">
+<button id="sample" type="button" data-en="Use fictional demo data">Fiktive Beispieldaten einsetzen</button>
+<label><span data-en="Full name">Vor- und Nachname</span><input name="person" required maxlength="90" pattern=".+ .+"></label>
+<label><span data-en="Company">Unternehmen</span><input name="company" required minlength="2" maxlength="120"></label>
+<label><span data-en="Work email (use example.org, .com or .net)">Geschäftliche E-Mail (example.org, .com oder .net)</span><input type="email" name="email" required spellcheck="false" maxlength="120" pattern=".+@example\.(org|com|net)"></label>
+<input name="website" hidden tabindex="-1" autocomplete="off">
+<div id="challenge"></div>
+<p role="status" id="proofStatus"></p>
+<button type="button" id="retryProof" hidden data-en="Retry verification">Prüfung wiederholen</button>
+<button disabled id="send" data-en="Submit demo enquiry">Demo-Anfrage speichern</button>
+</form>
+<p id="notice" role="status" tabindex="-1"></p>
+</section>
+</main>
+</body></html>

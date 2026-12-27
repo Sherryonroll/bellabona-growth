@@ -1,0 +1,30 @@
+name: bb-s2-safe
+services:
+  db:
+    image: postgres:17.12-alpine
+    env_file: private/fix2/postgres.env
+    volumes:
+      - records:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:54322:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    command: ["postgres", "-c", "log_parameter_max_length_on_error=0", "-c", "log_min_error_statement=panic"]
+  intake:
+    image: denoland/deno:alpine-2.5.6
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: private/fix2/edge.env
+    volumes:
+      - ./supabase/functions:/src:ro
+      - modules:/deno-dir
+    ports:
+      - "127.0.0.1:54321:8080"
+    command: ["run", "--allow-read", "--allow-env", "--allow-net=0.0.0.0:8080,db:5432", "/src/intake/index.ts"]
+volumes:
+  records: {}
+  modules: {}

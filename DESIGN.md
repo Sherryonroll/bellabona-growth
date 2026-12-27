@@ -92,6 +92,10 @@ components:
 ---
 # Design System: Bella&Bona Growth OS
 
+## Office Lunch Planner and CRM
+
+The standalone planner reuses Manrope and the assessment bowl mark. A full-colour lunch bowl on checked cloth leads into the weekday table and a forest estimate with a peach action. At narrow widths a linked meal and cost summary precedes the controls. Amounts use tabular figures and local currency formats. Only the bowl enters on load and reduced motion skips that movement. The private CRM shares the dashboard rail and navigation. Filtered counts precede the inbox. The forest band groups office size, meal volume and employer cost. Sage highlights selected demand, the internal review action and contributing days. The timeline shows only recorded changes in Berlin time. On phones filters collapse and the short inbox links to details. The planner’s early result stays in normal flow to preserve keyboard visibility.
+
 ## Overview
 **Creative North Star: "The city desk"**
 

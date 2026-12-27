@@ -1,0 +1,21 @@
+<aside id="rail" aria-label="Workspace">
+  <div class="brand"><img src="/static/assets/mark.svg" alt="" width="42" height="42">
+    <div translate="no">Bella&amp;Bona<span>Growth OS</span></div>
+    <button class="plain mobile" id="closeNav" aria-label="Close navigation">{{ icon('close') }}</button>
+  </div>
+  <nav aria-label="Dashboard">
+    <a href="{{ prefix }}#overview" aria-label="Overview" title="Overview" {% if not prefix %}aria-current="page"{% endif %}>{{ icon('overview') }}<span>Overview</span></a>
+    <a href="{{ prefix }}#lab" title="AI Intelligence Lab" aria-label="AI Intelligence Lab">{{ icon('lab') }}<span>AI Intelligence Lab</span></a>
+    <a href="/crm" {% if prefix %}aria-current="page"{% endif %} title="CRM &amp; Enquiries" aria-label="CRM &amp; Enquiries">{{ icon('leads') }}<span>CRM &amp; Enquiries</span></a>
+    <details class="roadmap">
+    <summary class="group">Upcoming</summary>
+    {% for symbol, label in [('leads','Lead Intelligence'),('send','Outreach'),('mic','Voice Agent'),('image','Creative Studio'),('lunch','Lunch Planner'),('chart','Analytics'),('settings','Settings')] %}
+    <div class="upcoming" title="{{ label }} · Upcoming">{{ icon(symbol) }}<span>{{ label }}</span></div>
+    {% endfor %}
+    </details>
+  </nav>
+  <a class="environment" href="{{ prefix }}#health" aria-label="Local environment health" title="Local environment health">
+    {{ icon('desktop') }}<span>Local environment<small id="local">{{ 'Local console' if prefix else 'Checking…' }}</small></span>
+  </a>
+</aside>
+<div id="shade"></div>

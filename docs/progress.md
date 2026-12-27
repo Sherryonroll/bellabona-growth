@@ -25,3 +25,22 @@ Use Git history and the private remote SHA to confirm finalization. Each entry d
 - **Evidence** — The initial expanded comparison matched 21 of 60 scenario trials. Interim builds rejected several structured responses. The final development run matched 60 of 60 trials over 63 Qwen requests. Five separate paraphrases produced two exact matches and three conservative incomplete results. No invented buyer, unsupported count or cross-context leakage was observed in the final runs. Detailed metrics and screenshots remain private.
 - **Limits** — The grammar can miss useful facts in unfamiliar wording. Sessions are temporary, analysis is single-slot and physical microphone verification is pending. No commercial activity or production deployment.
 - **Status** — S1 remains open for review. Wait for explicit approval of the replacement snapshot. S2 has not started.
+
+**S1 finalized** — The approved FIX S1 snapshot was committed and pushed. Local and private remote main matched `1f8d904f00928f801495a06f3fa1e8d438375f5e`. The previous holdout limits remain for S3.
+
+## S2 · Office Lunch Planner and private CRM
+
+- **Changes** — Standalone German and English planner, local Supabase PostgreSQL 17 migrations, validated Edge intake, automatic internal review task and authenticated CRM. Assessment data only. See [operator guide](planner.md).
+- **Verification** — 88 pytest checks, three Node suites, S1 Playwright regressions including seven local browser analyses and 15 standalone smoke trials passed. Both S2 pages passed nine viewport checks. The browser test recovered a committed response after a reload and verified task changes. The receipt and history survived a local stack restart. Calculation and console remained usable during a real storage outage.
+- **Database** — Twenty concurrent copies yielded one creation and 19 replays. Conflict handling, distinct graphs, 52 denial checks across five roles, shared quota and a forced task failure followed by recovery passed. Dry-run expiration left a recent record intact.
+- **Corrections** — Fixed local Docker hostname resolution, JSON binding, dashboard anchor handling and role-test setup. The mobile summary and proportional attendance defaults address design review findings.
+- **Limits** — The CLI publishes development ports on all interfaces. Stack stopped after verification. Local gateway wildcard CORS needs hosted verification. Turnstile tested with a double. No hosted writes, live deployment, production load claims or automatic cleanup. Public and independent-device acceptance pending separate approvals.
+- **Status** — S2 open for review. No staging, commit, push or next sprint.
+
+## FIX S2 · Local isolation and deployment preparation
+
+- **Preservation** — S1 base unchanged. The prior CLI stack and volumes remain stopped and separate. The two unhosted SQL files form a fresh baseline for a new Compose project.
+- **Changes** — PostgreSQL 17 and a Deno intake service use explicit loopback publishing. Added strict runtime connection settings, atomic quotas, database validation, approval-gated packaging, calculator-only output, verification recovery and manual retention review. The dashboard rail now includes a filtered commercial inbox and task timeline. Refined German and English planner copy, weekday indicators and mobile estimate. Added a local illustrative participation comparison.
+- **Verification** — Docker and Windows reported only loopback bindings. Passed 90 pytest checks, five Node tests, 57 permission denial probes, 20 concurrent requests with one creation, saturated replay, quota and expiry rollback. The database outage check and subsequent recovery passed. Both S1 browser suites passed with seven live analyses. S2 Playwright covered nine layouts on both pages, filtered transitions and a lost response. The initial calculator-only artifact referenced a removed form node. Corrected and retested the packaged calculator. Simulated widget failures and fresh proof retries passed.
+- **Pending** — Independent-device isolation, hosted migrations, TLS and pooler connections, CORS, live Turnstile, production logs, publishing and acceptance. Global quota is active without a trusted per-source identifier. The submission build is blocked pending evidence. No changes to the S3 holdout work.
+- **Status** — Replacement S2 snapshot awaiting explicit review. No hosted changes, deployment or Git finalization.

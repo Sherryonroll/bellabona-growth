@@ -1,0 +1,39 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>CRM &amp; Enquiries · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+<link rel="stylesheet" href="/static/css/base.css">
+<link rel="stylesheet" href="/static/css/dashboard.css">
+<link rel="stylesheet" href="/static/css/crm.css">
+<script type="module" src="/static/js/crm.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to inbox</a>
+{% set prefix = "/" %}{% include "rail.html" %}
+<div class="workspace">
+<header>
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>CRM &amp; Enquiries</strong><span class="compact-brand">Bella&amp;Bona</span>
+<div class="conditions"><span class="simulation">{{ icon('flask',16) }}Simulation mode</span></div>
+</header>
+<main id="main">
+<div class="heading"><div><h1>Lunch enquiries</h1>
+<p>Assessment only · Counts reflect all matching records. No qualified leads.</p></div>
+<button type="button" class="secondary" id="refresh">Refresh</button></div>
+<dl id="counts" class="metrics" aria-label="Filtered demo enquiries"></dl>
+<details id="filters" open><summary>Filter enquiries</summary>
+<form method="post" autocomplete="off">
+<label>Company, contact or receipt<input name="search" maxlength="100" type="search"></label>
+<label>City<input name="city" maxlength="64"></label>
+<label>Task status<select name="stage"><option value="">All statuses</option><option>Pending</option><option>In review</option><option>Completed</option></select></label>
+<button>Apply filters</button><button type="reset" class="secondary">Clear</button>
+</form></details>
+<p role="status" id="feedback"></p>
+<div class="columns">
+<section id="inbox" tabindex="-1" aria-label="Enquiries"><div id="list"></div>
+<div id="paging" class="line" hidden><button class="secondary" id="prev">Previous</button><span id="page"></span><button class="secondary" id="next">Next</button></div></section>
+<article hidden id="record" tabindex="-1"></article>
+</div></main></div></body></html>

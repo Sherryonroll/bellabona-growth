@@ -1,5 +1,9 @@
 # Bella&Bona Growth OS
 
+## Assessment planner and CRM
+
+An office manager can compare hybrid attendance, existing coverage, meal volume and subsidy costs in German or English before sharing anything. The optional form accepts fictional assessment details. Each successfully saved enquiry creates one internal review task. Only the authenticated operator sees contact data and can progress a task. A review does not establish interest or qualification.
+
 ## Platform and users
 A private local web console for one growth operator assessing a city launch. The operator changes the target city and buyer, checks local services and tests evidence with fictional company descriptions.
 
