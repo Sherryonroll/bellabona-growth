@@ -1,0 +1,9 @@
+{
+  "name": "bellabona-growth",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser tooling for the Nuremberg internship assessment",
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
