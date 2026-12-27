@@ -33,13 +33,19 @@ Keep the Python application modular. Use FastAPI for private operations, Postgre
 - Check keyboard navigation, narrow layouts, German copy, empty states and error recovery. Use an isolated browser profile. Test microphone input and two-sided playback on the actual demo machine.
 - Distinguish real evidence, estimates, generated drafts, simulations and measured results. Report which checks ran, failures and gaps. Never label saved playback a live run. A qualified lead requires verified fit, a named buyer and genuine interest. Demo activity contributes zero.
 
+## Session initialization and handover
+
+Start every chat with [the handover](docs/HANDOVER.md), the current status in [progress](docs/progress.md) and the relevant sections of `reference/BellaBona_Sprints.md`. Run `git status --short --branch`, `git rev-parse HEAD` and `git log -3 --oneline`. Resolve conflicting status against Git and scoped evidence. Read only modules needed for the request. Skip unrelated files and historical reports.
+
+At each completed build, refresh the handover and progress with verified results, limitations and the next objective. Keep private evidence outside Git. Include documentation changes in a reviewed snapshot. For this standalone handover, only `FINALIZE HANDOVER` authorizes Git finalization under the same checks as a sprint.
+
 ## Local project context
 
 The assessment summary in `reference/CASE_BRIEF.md`, the engineering guide and the release checklist in `reference/` are private planning aids. Read relevant sections for the current task. Do not copy private files into public builds. Only implement what the user asks for in the current task.
 
 ## Git and sprint approval
 
-Read the private local playbook at `reference/BellaBona_Sprints.md`. On resume, check `docs/progress.md`, Git status and history. Verify completion against remote `main` on the private `Sherryonroll/bellabona-growth` repository.
+Verify completion against remote `main` on the private `Sherryonroll/bellabona-growth` repository.
 
 - Replace `Sn` with the requested sprint ID. `START Sn` covers one sprint. State the goal, files, prerequisites and tests before editing. `FIX Sn` repairs the open sprint with a regression check and a fresh review. Use a separate patch ID for finalized work. `REVIEW Sn` and `STATUS` are read-only.
 - Before review, update the sanitized progress log. Report the exact files and deletions, base and content fingerprint, results, gaps, manual check and proposed commit subject. Stop. Only the user's matching `FINALIZE Sn` approves one commit and push of that snapshot.

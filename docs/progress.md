@@ -1,6 +1,8 @@
 # Sprint progress
 
-Use Git history and the private remote SHA to confirm finalization. Each entry describes the snapshot at review time.
+**Current status · 27 December 2026** — S0 through S2a finalized. Build 4 is complete and [publicly deployed](https://bellabona-lunch-planner.pages.dev/). Build 1 is next. S3 and S4 are separate and unstarted. See [handover](HANDOVER.md) for the restart checklist.
+
+Use Git history and the private remote SHA to confirm finalization. Earlier entries preserve review-time findings. The release record below supersedes pending S2 and S2a statuses.
 
 ## S0 · Setup and recovery point
 
@@ -53,3 +55,10 @@ Use Git history and the private remote SHA to confirm finalization. Each entry d
 - **Evidence** — The initial regression lacked a CA. Packaging accepted another Pages origin and a missing module. Deno also rejected two generic object types. Corrected and retested. Deno 2.5.6 type checking and local bundle inspection passed. Fresh processes rejected the unknown issuer and wrong hostname, timed out against a stalled peer in about four seconds and completed an authenticated read-only intake identity query with the embedded CA.
 - **Regression** — 91 Python and 7 Node tests passed. Local Compose passed 57 denial probes, concurrency, replay, quota and rollback checks. Both browser suites for S2 passed, including nine sizes on both pages and simulated widget recovery. The fallback digest was unchanged. Publishing remains blocked without approval.
 - **Status** — Awaiting S2a review. The hosted Edge runtime, gateway, live challenge and public browser path remain unverified. No hosted writes, deployment or publication during S2a.
+
+## S2a finalization and Build 4 release · 27 December 2026
+
+- **Git** — TLS patch `e411e0299f6099441285e1ff3d8aaead0ae0ed5a` followed by Wrangler pin `f147817a15a928249eed5b7023d7cd0d35f92b2c`. Local and remote main matched the latter at handover review.
+- **Hosted rehearsal** — Verified restricted database access and TLS, gateway and origin behavior, and genuine Turnstile. One fictional submission returned 201 with one enquiry, task and activity. Fresh proofs gave the original receipt on replay (200) and conflict on changed data (409). Expired and reused proofs returned 403. Counts stayed unchanged during replay checks.
+- **Public release** — Direct Upload to Pages production at 19:51:26 UTC, deployment `4af1eff9-9bc1-4d13-b083-b9e40f822303`. Approved artifact SHA-256 `e1528f1aca9097f6ab9ab26eeb9a2057bc14f183343a51903dfb295b2573e13a`. Public HTTPS returned 200, resolving the earlier 522. Nine assets and headers matched. Clean browser checks covered DE/EN, three widths, calculations, exclusions and form validation. No pre-widget console errors. Normal Chrome loaded genuine Turnstile. No additional public enquiry was submitted.
+- **Limits** — Physical second-device and laptop-off submission and replay remain untested. Manual retention review first due 26 January 2027 at 18:09 UTC. Demo activity contributes zero qualified companies. Preserve the private release evidence and the S1 holdout findings.

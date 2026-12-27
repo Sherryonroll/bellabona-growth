@@ -1,6 +1,10 @@
 # Bella&Bona Growth OS
 
-The [S2 setup and verification guide](docs/planner.md) covers the standalone bilingual Office Lunch Planner, loopback Compose PostgreSQL, Deno intake and private CRM. Start the stack before testing submissions. The console and calculator can run independently during an outage. No hosted deployment is configured.
+**Build 4 is complete and public.** The [Office Lunch Planner](https://bellabona-lunch-planner.pages.dev/) is an independent bilingual assessment demo for fictional data only. Cloudflare Pages serves the calculator. Supabase handles verified submissions and creates private follow-up tasks. The private dashboard stays local.
+
+Read the [project handover](docs/HANDOVER.md) for verified milestones and remaining checks. Build 1 is next, with discovery in S3 and ranking and export in S4. Neither sprint has started.
+
+For local submission tests, start the isolated Compose stack in the [S2 operator guide](docs/planner.md). The calculator and console can run independently during a storage outage. Keep automated tests off the public intake.
 
 Private city-launch assessment. The internal dashboard starts in Nuremberg with Office Manager selected. The target is 20 qualified companies in 30 days. The four pipeline counts and three supporting counts under Stage definitions stay at zero. Synthetic tests never create leads.
 
@@ -113,4 +117,4 @@ Expect `main`, Python 3.12, Node.js 26, npm, Playwright 1.66.1, a Chromium versi
 
 Use fictional examples. Keep credentials in local server settings and put research, generated leads, recordings and test evidence under `private/`. Inspect every proposed file before staging. Ignore rules cannot detect secrets embedded in source files.
 
-All outreach and calls are simulated. No live delivery, real invitations or publishing. See [sprint progress](docs/progress.md) for verified checks and [approval rules](AGENTS.md) for the one-sprint workflow.
+All outreach and calls are simulated. No live delivery, real invitations or campaign publishing. Only the reviewed assessment planner is public. See [sprint progress](docs/progress.md) for verified checks and [approval rules](AGENTS.md) for the one-sprint workflow.
