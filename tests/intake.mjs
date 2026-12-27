@@ -53,20 +53,50 @@ test('Turnstile verification double fails closed, requires fresh token and match
 })
 
 import {connection} from '../supabase/functions/intake/connection.mjs'
+import ca from '../supabase/functions/intake/database-ca.mjs'
+import {X509Certificate} from 'node:crypto'
+test('one self-signed public database root matches the reviewed DER fingerprint',()=>{
+ const cert=new X509Certificate(ca)
+ assert(cert.ca && cert.verify(cert.publicKey))
+ assert.equal(cert.subject,cert.issuer)
+ assert.equal(cert.fingerprint256.replaceAll(':','').toLowerCase(),
+   '807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa')
+ assert(Date.parse(cert.validFrom)<=Date.now() && Date.now()<Date.parse(cert.validTo))
+})
 test('hosted intake requires project, role, verified TLS and transaction-safe settings',()=>{
  const project='ksfgaolfkfsrhaswmrra'
  const address='postgresql://bb_intake.'+project+':fixture@aws-1-eu-west-1.pooler.supabase.com:6543/postgres'
- const origin='https://demo.pages.dev'
+ const origin='https://bellabona-lunch-planner.pages.dev'
  const deployed=project+'_version'
- const {options,local}=connection(address,origin,undefined,deployed)
+ const {options,local}=connection(address,origin,undefined,deployed,ca)
  assert.equal(local,false)
  assert.equal(options.prepare,false)
  assert.equal(options.ssl.rejectUnauthorized,true)
  assert.equal(options.ssl.servername,options.host)
- for(const invalid of [address+'?sslmode=disable',address.replace('bb_intake','postgres'),address.replace('eu-west-1','eu-west-2')])
-   assert.throws(()=>connection(invalid,origin,undefined,deployed))
- assert.throws(()=>connection(address,origin,'compose',deployed))
- assert.throws(()=>connection(address,origin,undefined,'wrong'))
+ assert.equal(options.ssl.ca,ca)
+ assert.deepEqual([options.max,options.connect_timeout,options.idle_timeout],[2,4,10])
+ const invalidConfig = {message:'Invalid intake configuration'}
+ for(const invalid of [address+'?sslmode=disable',address+'?',address+'#fragment',address+'?options=x',
+   address.replace('bb_intake','postgres'),address.replace(project,'other'),address.replace('6543','5432'),
+   address.replace('aws-1','aws-2'),address.replace('eu-west-1','eu-west-2'),address.replace('fixture','%zz'),
+   address.replace('/postgres','/other')])
+   assert.throws(()=>connection(invalid,origin,undefined,deployed,ca),invalidConfig)
+ for(const mode of ['compose','', 'false']) assert.throws(()=>connection(address,origin,mode,deployed,ca),invalidConfig)
+ for(const id of ['wrong',undefined,project+'_']) assert.throws(()=>connection(address,origin,undefined,id,ca),invalidConfig)
+ for(const site of [origin+'/',origin.replace('https','http'),'https://demo.pages.dev'])
+   assert.throws(()=>connection(address,site,undefined,deployed,ca),invalidConfig)
+ for(const bad of [undefined,null,'','invalid',ca.replace('MIID','MIIE'),ca+ca])
+   assert.throws(()=>connection(address,origin,undefined,deployed,bad),invalidConfig)
+})
+test('only the isolated Compose tuple permits local PostgreSQL',()=>{
+ const db='postgresql://bb_intake:fixture@db:5432/postgres'
+ const site='http://127.0.0.1:8787'
+ const {local,options}=connection(db,site,'compose',undefined)
+ assert.equal(local,true)
+ assert.equal(options.ssl,false)
+ assert.throws(()=>connection(db,site,'compose','hosted'))
+ assert.throws(()=>connection(db,site,undefined,undefined))
+ assert.throws(()=>connection(db.replace('@db','@localhost'),site,'compose',undefined))
 })
 test('handler CORS and retry headers under simulated errors',async()=>{
  const origin='https://demo.pages.dev'
@@ -84,9 +114,9 @@ test('handler CORS and retry headers under simulated errors',async()=>{
    assert.equal(res.headers.get('access-control-allow-origin'),origin)
    if(status===429) assert.equal(res.headers.get('retry-after'),'60')
  }
- const down=intake({origin,local:true,save:()=>{throw Error('private')}})
+ const down=intake({origin,local:true,save:()=>{throw Error('CONNECT_TIMEOUT private fixture')}})
  const response=await down(request({origin}))
  assert.equal(response.status,503)
  assert.equal(response.headers.get('access-control-allow-origin'),origin)
- assert.equal((await response.text()).includes('private'),false)
+ assert.deepEqual(await response.json(),{status:503})
 })

@@ -37,6 +37,74 @@ and r.rolname in ('bb_intake','bb_operator','anon','authenticated','service_role
 - Edge secret BB_DATABASE_URL uses postgresql, username bb_intake.<ref>, transaction pooler port 6543, database postgres, no query parameters. The client sets servername and rejectUnauthorized, with prepared statements disabled. Set role statement timeouts through secure administration and verify with each runtime login. Verify actual TLS chain, expected hostname, absence of TLS overrides, fail-closed wrong-host/untrusted-CA tests and session identity from the connecting clients. Confirm transaction pooler behavior with a single fictional submission and replay. No user-session state should be required.
 - Review Edge, PostgreSQL and gateway errors for data leakage using fictional inputs only. Name an operator to manually review demo records older than 720 hours, including backups and private captures. No automatic expiry.
 
+### S2a · Database trust and recovery
+
+The approved intake destination is `aws-1-eu-west-1.pooler.supabase.com:6543/postgres`.
+Use only `bb_intake.ksfgaolfkfsrhaswmrra`, the exact origin
+`https://bellabona-lunch-planner.pages.dev` and the platform deployment ID. Leave
+`BB_LOCAL` unset, including empty values. The session pooler on 5432 remains separate.
+
+Deno 2.5.6's default roots rejected the transaction pooler issuer. The Edge entry point
+imports the public PEM from `database-ca.mjs` as a static dependency. The connection
+factory pins the exact PEM before passing it to Postgres.js 3.4.7 through `ssl.ca`.
+It verifies the peer and server name. There is no global trust change or extra trust
+for Siteverify. An absent module prevents startup. A malformed or substituted root
+fails configuration. Connection failures return a generic 503 through the handler.
+Only the existing isolated Compose tuple permits a plaintext local connection.
+
+- [Supabase SSL instructions](https://supabase.com/docs/guides/platform/ssl-enforcement)
+  and [reviewed CLI certificate](https://github.com/supabase/cli/blob/b42c8917509717ebfa434c47cdb520ad511d306b/apps/cli/src/command-internal/supabase-ca-templates/prod-ca-2021.ts).
+- Supabase Root 2021 CA, self-issued and self-signed, CA true. Valid from
+  2021-04-28 10:56:53 UTC through 2031-04-26 10:56:53 UTC.
+- SHA-256 of DER is `807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa`.
+  SHA-256 of LF PEM with one final newline is `700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7`.
+
+Run from the repository root with the prepared Compose module cache. The timeout
+case uses a stalled loopback peer. The negative case contacts only the approved
+pooler with synthetic credentials. Expect issuer and hostname rejection. A change
+to the default chain requires investigation. Never rely on a socket event alone.
+
+```powershell
+node --test tests/intake.mjs
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe tools/package_planner.py --review
+$mounts = @('--mount','type=volume,source=bb-s2-safe_modules,target=/deno-dir,readonly',
+  '--mount',"type=bind,source=$PWD\supabase\functions,target=/project/supabase/functions,readonly",
+  '--mount',"type=bind,source=$PWD\tests\database_tls.mjs,target=/project/tests/database_tls.mjs,readonly")
+$probe = @('denoland/deno:alpine-2.5.6','deno','run','--cached-only','--allow-env','--allow-read',
+  '--allow-net=127.0.0.1,aws-1-eu-west-1.pooler.supabase.com:6543','/project/tests/database_tls.mjs')
+docker run --rm --network none @mounts @probe timeout
+docker run --rm @mounts @probe negative
+```
+
+For an authorized read-only check, use a private shell without tracing or transcript
+recording. Supply the existing Windows user's encrypted intake credential through
+stdin only. The probe verifies the returned role, database and four-second timeout.
+
+```powershell
+Add-Type -AssemblyName System.Security
+$file = Resolve-Path private/hosted-s2/intake.dpapi
+$bytes = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($file.Path),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
+try {
+  $pw = [BitConverter]::ToString($bytes).Replace('-','').ToLowerInvariant()
+  ('postgresql://bb_intake.ksfgaolfkfsrhaswmrra:' + $pw + '@aws-1-eu-west-1.pooler.supabase.com:6543/postgres') | docker run --rm -i @mounts @probe authenticated
+} finally {
+  [Array]::Clear($bytes,0,$bytes.Length)
+  Remove-Variable pw -ErrorAction SilentlyContinue
+}
+```
+
+Before rotation or at least 90 days before expiry, compare the current provider
+download with an independent official source. Check CA constraints, signature,
+dates and DER digest. Review the PEM, pin and test fingerprint together. Re-run
+the probes and bundle the actual entry point in a disposable Deno container.
+Check the full PEM is present and absent from both public outputs. A changed
+module changes the Edge digest and requires fresh approval. Rehearse on the hosted
+runtime under separate authorization before accepting traffic. On failure keep
+intake offline. Restore only a previously verified, still-trusted version if one
+exists and rollback is approved. Otherwise rotate forward. Never weaken validation
+or undo the database migrations to recover from TLS failure.
+
 ## 3. Pages and Turnstile setup approval
 
 Reserve one exact HTTPS Pages hostname using Direct Upload. Keep Git integration disabled. Register only the intended widget hostname. Public configuration contains the production site key, never the secret. Store BB_TURNSTILE_SECRET and BB_ORIGIN in Supabase secrets. BB_ORIGIN is an exact HTTPS origin without a trailing slash. BB_LOCAL must be absent. No paid features required.

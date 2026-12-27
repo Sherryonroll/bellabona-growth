@@ -22,6 +22,8 @@ def fingerprint(files):
 
 
 def edge_digest():
+    ca = ROOT/"supabase/functions/intake/database-ca.mjs"
+    require(ca.is_file() and not ca.is_symlink())
     return fingerprint({p.relative_to(ROOT).as_posix():p.read_bytes()
                         for p in (ROOT/"supabase").glob("**/*") if p.is_file()
                         and p.suffix in {".ts",".mjs",".sql",".toml"} and ".temp" not in p.parts})
@@ -33,7 +35,7 @@ def validate(files):
                               rb"postgres(?:ql)?://|service_role|BB_(?:DATABASE|OPERATOR|TURNSTILE)|"
                               rb"sb_secret_|[123]x0{8}|(?:mock|test)Verifier|growth_session|"
                               rb"/api/v1|/static/|BEGIN .*PRIVATE KEY|eyJ[\w-]{15,}\.[\w-]{15,}|"
-                              rb"gh[pousr]_[\w-]{24}|sourceMappingURL",content,re.I))
+                              rb"gh[pousr]_[\w-]{24}|BEGIN CERTIFICATE|sourceMappingURL",content,re.I))
 
 
 def build(approval=None):
@@ -51,7 +53,7 @@ def build(approval=None):
         require(approval["endpoint"]==ENDPOINT and approval["checks"]==dict.fromkeys(CHECKS,True)
                 and all(v is True for v in approval["checks"].values()))
         origin = approval["origin"]
-        require(re.fullmatch(r"https://[a-z0-9][a-z0-9-]{1,61}\.pages\.dev",origin))
+        require(origin == "https://bellabona-lunch-planner.pages.dev")
         key = approval["siteKey"]
         require(re.fullmatch(r"0x4[A-Za-z0-9_-]{18,42}",key))
         files["settings.mjs"] = (f"export const endpoint = '{ENDPOINT}'\nexport const siteKey = '{key}'\n"
