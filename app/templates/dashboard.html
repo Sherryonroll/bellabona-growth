@@ -1,0 +1,143 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#163d32">
+  <meta name="csrf" content="{{ csrf }}">
+  <title>Overview · Bella&amp;Bona Growth OS</title>
+  <link rel="icon" href="/static/assets/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/assets/manrope.woff2">
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/dashboard.css">
+  <script type="module" src="/static/js/dashboard.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to campaign</a>
+<aside id="rail" aria-label="Workspace">
+  <div class="brand"><img src="/static/assets/mark.svg" alt="" width="42" height="42">
+    <div translate="no">Bella&amp;Bona<span>Growth OS</span></div>
+    <button class="plain mobile" id="closeNav" aria-label="Close navigation">{{ icon('close') }}</button>
+  </div>
+  <nav aria-label="Dashboard">
+    <a href="#overview" aria-label="Overview" title="Overview" aria-current="page">{{ icon('overview') }}<span>Overview</span></a>
+    <a href="#lab" title="AI Intelligence Lab" aria-label="AI Intelligence Lab">{{ icon('lab') }}<span>AI Intelligence Lab</span></a>
+    <details class="roadmap">
+    <summary class="group">Upcoming</summary>
+    {% for symbol, label in [('leads','Lead Intelligence'),('send','Outreach'),('mic','Voice Agent'),('image','Creative Studio'),('lunch','Lunch Planner'),('chart','Analytics'),('settings','Settings')] %}
+    <div class="upcoming" title="{{ label }} · Upcoming">{{ icon(symbol) }}<span>{{ label }}</span></div>
+    {% endfor %}
+    </details>
+  </nav>
+  <a class="environment" href="#health" aria-label="Local environment health" title="Local environment health">
+    {{ icon('desktop') }}<span>Local environment<small id="local">Checking…</small></span>
+  </a>
+</aside>
+<div id="shade"></div>
+<div class="workspace" id="overview">
+  <header>
+    <button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+    <strong>Campaign overview</strong><span class="compact-brand" translate="no">Bella&amp;Bona</span>
+    <div class="conditions">
+      <span class="simulation">{{ icon('flask',16) }}Simulation mode</span>
+      <a href="#health" id="overall" class="state" data-state="Checking">Checking…</a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" data-revision="{{ campaign.revision }}" data-run="{{ campaign.run }}">
+    <section class="campaign" aria-label="Active campaign" data-city="{{ campaign.city }}">
+      {% include "skyline.html" %}
+      <div class="scope">
+        <h1><span id="cityTitle">{{ campaign.city }}</span><small>Office lunch expansion</small></h1>
+        <p>{{ icon('target',19) }}<span><span class="target">Target</span> <b>20 qualified companies</b> in <b>30 days</b></span></p>
+        <div class="choices">
+          <label class="picker">{{ icon('pin',17) }}<select name="city" id="city" aria-label="Campaign city">
+            {% for city in cities %}<option {{ 'selected' if city == campaign.city }}>{{ city }}</option>{% endfor %}
+            {% if campaign.city not in cities %}<option data-custom selected>{{ campaign.city }}</option>{% endif %}
+            <option value="">Custom city…</option>
+          </select>{{ icon('down',15) }}</label>
+          <label class="picker">{{ icon('brief',17) }}<select name="persona" id="persona" aria-label="Buyer persona">
+            {% for role in personas %}<option {{ 'selected' if role == campaign.persona }}>{{ role }}</option>{% endfor %}
+          </select>{{ icon('down',15) }}</label>
+        </div>
+        <p id="syncError" role="alert" hidden></p>
+      </div>
+    </section>
+    <section class="panel pipeline" aria-labelledby="pipeline-title">
+      <div class="pipeline-label">
+        <h2 id="pipeline-title">Growth pipeline</h2><span>Preview · no live activity</span>
+      </div>
+      <ol>
+      {% for symbol, label, tip in [('search','Discovered','Companies located in this city'),('layers','Researched','Companies with reviewed evidence'),('leads','Buyers identified','Companies with a named decision-maker'),('check','Qualified','Verified fit, a named buyer and genuine interest')] %}
+        <li title="{{ tip }}">{{ icon(symbol,18) }}<div><span>{{ label }}</span><b>0</b></div></li>
+      {% endfor %}
+      </ol>
+      <details class="stages">
+        <summary>Stage definitions</summary>
+        <p>Discovery finds local companies. Research checks site evidence. Buyer identification needs a named decision-maker. Qualification also needs verified fit and genuine interest.</p>
+        <p>Ranked 0 · Drafted 0 · Interested 0. These track prioritised companies, prepared outreach and genuine responses. Simulations never count.</p>
+      </details>
+    </section>
+    <div class="work">
+      <section id="lab" class="panel" aria-labelledby="lab-title">
+        <div class="heading"><h2 id="lab-title">{{ icon('lab',23) }}AI Intelligence Lab</h2><span class="tag model">{{ icon("flask",15) }}Synthetic test</span></div>
+        <p>Review fictional evidence for <strong id="activeBuyer">{{ campaign.persona }}</strong>.</p>
+        <form id="analysis" autocomplete="off">
+          <label for="scenario">Sample scenario</label>
+          <div class="picker wide">
+            <select id="scenario" name="scenario">
+              {% for s in scenarios %}<option value="{{ loop.index0 }}" data-text="{{ s.text }}">{{ s.title }}</option>{% endfor %}
+              <option value="custom">Custom input</option>
+            </select>{{ icon('down',16) }}
+          </div>
+          <div class="line"><label for="evidence">Company evidence</label><small id="counter"></small></div>
+          <textarea id="evidence" name="evidence" rows="3" required maxlength="900" spellcheck="false" placeholder="Enter fictional company information…">{{ scenarios[0].text }}</textarea>
+          <div class="actions"><span>{{ icon('shield',16) }}Local analysis only</span>
+            <button type="button" class="secondary" hidden id="cancel">Cancel</button>
+            <button id="analyse" type="submit"><span>Analyse</span>{{ icon('arrow',18) }}</button>
+          </div>
+        </form>
+        <p role="alert" id="error" hidden></p>
+        <div class="skeleton" hidden role="status">Running local analysis…</div>
+        <section id="result" aria-label="Analysis result" tabindex="-1" hidden></section>
+      </section>
+      <section id="health" class="panel" aria-labelledby="health-title">
+        <div class="heading"><h2 id="health-title">{{ icon('system',22) }}System health</h2><button class="plain" aria-label="Refresh health" title="Refresh health" id="refresh">{{ icon('refresh',18) }}</button></div>
+        <dl aria-live="polite">
+          {% for key, symbol, label in [('backend','server','Dashboard'),('ollama','box','Local AI service'),('model','chip','Qwen3 4B' if model=='qwen3:4b' else model),('microphone','mic','Microphone')] %}
+          <div><dt>{{ icon(symbol,18) }}{{ label }}</dt><dd class="state" id="{{ key }}">{{ 'Not tested' if key=='microphone' else 'Checking…' }}</dd></div>
+          {% endfor %}
+        </dl>
+        <button id="openMic" class="secondary">{{ icon('mic',17) }}Test microphone</button>
+        <details class="diagnostics">
+          <summary>Service details</summary>
+          <p>FastAPI serves the dashboard. Ollama lists installed models. Availability does not guarantee a valid result.</p>
+          <small id="checked" role="status"></small>
+        </details>
+      </section>
+    </div>
+  </main>
+</div>
+<dialog id="custom" aria-labelledby="city-label">
+  <form id="customForm" autocomplete="off">
+    <h2 id="city-label">Custom city</h2>
+    <label for="cityInput">City name</label>
+    <input id="cityInput" name="city" required minlength="2" maxlength="160" placeholder="For example, Fürth…" autofocus>
+    <p role="alert" id="cityError"></p>
+    <div class="actions"><button type="button" class="secondary" id="dismiss">Cancel</button><button>Apply city</button></div>
+  </form>
+</dialog>
+<dialog id="audio" aria-labelledby="audio-label">
+  <div class="heading"><h2 id="audio-label">{{ icon('mic') }}Microphone test</h2><button class="plain" aria-label="Close and discard" id="closeMic">{{ icon('close') }}</button></div>
+  <p>Start recording to allow up to 10 seconds of microphone audio. Only record yourself. Playback stays in this tab. Closing this test discards the sample.</p>
+  <div class="level"><span id="levelLabel">Permission required</span><meter min="0" max="1" value="0" aria-label="Live microphone level"></meter></div>
+  <p id="audioMessage" role="status"></p>
+  <audio controls controlslist="nodownload" hidden></audio>
+  <div class="actions">
+    <button id="record">Start recording</button><button id="stop" hidden>Stop recording</button>
+    <button id="discard" class="secondary" hidden>Discard</button>
+  </div>
+</dialog>
+<div id="notice" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,91 @@
+from contextlib import asynccontextmanager
+from urllib.parse import parse_qs
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+
+from .access import Access, Boundary, failure
+from .campaign import CITIES, PERSONAS, Campaign, Change
+from .core import ROOT, Problem, Settings
+from .evidence import Analysis, scenarios
+from .intelligence import Intelligence
+from .ollama import Ollama
+
+
+def create_app(settings: Settings | None = None, provider: Ollama | None = None) -> FastAPI:
+    config = settings or Settings()
+    model = provider or Ollama(config)
+    service = Intelligence(model)
+    access = Access()
+    templates = Jinja2Templates(directory=ROOT / "templates")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            await model.close()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.access = access
+    app.add_middleware(Boundary, settings=config, access=access)
+    app.mount("/static", StaticFiles(directory=ROOT / "static"))
+
+    @app.exception_handler(Problem)
+    async def problem(request: Request, exc: Problem):
+        return failure(request, exc)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError):
+        return failure(request, Problem(422, "validation", "Check the fields and input length, then try again."))
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return failure(request, Problem(exc.status_code, "http", "Check the request path and method."))
+
+    @app.post("/session")
+    async def login(request: Request) -> Response:
+        if request.headers.get("origin") != "null":
+            raise Problem(403, "login", "Use the private launch file.")
+        token = parse_qs((await request.body()).decode(errors="replace")).get("launch", [""])[0]
+        return access.sign_in(token)
+
+    @app.get("/")
+    async def dashboard(request: Request) -> Response:
+        session = request.state.session
+        return templates.TemplateResponse(request, "dashboard.html", {
+            "campaign": session.campaign, "csrf": session.csrf, "cities": CITIES,
+            "personas": PERSONAS, "scenarios": scenarios(session.campaign.city), "model": config.ollama_model,
+        })
+
+    @app.get("/api/v1/health")
+    async def health() -> dict:
+        return {"backend": "Available", "environment": "Local", "simulation": True}
+
+    @app.get("/api/v1/health/ollama")
+    async def ollama_health() -> dict:
+        return await model.health()
+
+    @app.get("/api/v1/campaign")
+    async def campaign(request: Request) -> Campaign:
+        return request.state.session.campaign
+
+    @app.put("/api/v1/campaign")
+    async def change(request: Request, body: Change) -> dict:
+        current = request.state.session.update(body)
+        return {**current.model_dump(), "scenarios": scenarios(current.city)}
+
+    @app.get("/api/v1/intelligence/scenarios")
+    async def fixtures(request: Request) -> dict:
+        current = request.state.session.campaign
+        return {"revision": current.revision, "scenarios": scenarios(current.city)}
+
+    @app.post("/api/v1/intelligence/analyse")
+    async def analyse(request: Request, body: Analysis) -> dict:
+        return await service.analyse(request.state.session, body, request.is_disconnected)
+
+    return app

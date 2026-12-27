@@ -1,0 +1,115 @@
+@font-face {
+  font-family: Manrope;
+  src: url(/static/assets/manrope.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --forest: #163d32;
+  --ink: #172f26;
+  --muted: #596961;
+  --page: #f8f7f1;
+  --cream: #fff7e2;
+  --sky: #e7f0dc;
+  --max-width: 1376px;
+  --border: 1px solid var(--line);
+  --city-speed: 430ms;
+  --quick: 155ms;
+  --positive: #269760;
+  --quiet: #83958c;
+  --edge: #74887c;
+  --paper: #fff;
+  --line: #e0e5df;
+  --sage: #e9f1e7;
+  --active: #167350;
+  --tomato: #bf432a;
+  --focus: 3px solid #bb4b2d;
+  --gap: 18px;
+  --pad: 24px;
+  --radius: 15px;
+  --control: 9px;
+  --raised: 0 14px 42px #112c2426;
+  --speed: 210ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --small: .8125rem;
+  --caption: .75rem;
+  --title: 1.21rem;
+  --rail: 238px;
+  font: 500 100%/1.5 Manrope, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  font-variant-numeric: tabular-nums;
+  scroll-padding: 16px;
+  scrollbar-color: #9eb4a4 transparent;
+}
+* { box-sizing: border-box }
+body, ol, dl, h1, h2, h3, p, dd { margin: 0 }
+body { font-size: .9rem; min-width: 0 }
+[hidden] { display: none !important }
+::selection { background: #c6e4cc; color: var(--forest) }
+a { color: inherit; text-decoration: none }
+button, select, input, textarea { font: inherit; color: inherit; touch-action: manipulation; caret-color: var(--forest) }
+button, select, a, summary { cursor: pointer; -webkit-tap-highlight-color: transparent }
+button, a { transition: background-color var(--speed), color var(--speed), transform var(--speed) var(--ease) }
+button, .line, .actions, .heading, h2, .state, .tag, dt, .picker { display: flex; align-items: center; gap: 10px }
+button {
+  background: var(--forest); color: white; font-weight: 700;
+  border: 0; border-radius: var(--control); padding: 0 19px; min-height: 43px; justify-content: center;
+}
+button:hover { background: #245c49 }
+button:active { transform: scale(.97) }
+button:disabled, select:disabled { opacity: .63; cursor: wait }
+button.secondary { background: var(--paper); color: var(--forest); border: 1px solid var(--edge) }
+button.plain { background: transparent; padding: 0; color: inherit; width: 36px; min-height: 36px; flex: none }
+button.secondary:hover, button.plain:hover { background: var(--sage); color: var(--forest) }
+:focus-visible, .picker:has(:focus-visible) { outline: var(--focus); outline-offset: 3px }
+.picker select:focus-visible { outline: 0 }
+.skip { position: fixed; top: -100px; left: 10px; padding: 10px; z-index: 20; background: white }
+.skip:focus { top: 10px }
+h1, h2, h3 { line-height: 1.23; text-wrap: balance; overflow-wrap: anywhere }
+h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -.038em }
+h2 { font-size: var(--title); letter-spacing: -.027em; font-weight: 800 }
+h2 svg { color: var(--forest) }
+svg { flex-shrink: 0 }
+small, .tag { font-size: var(--caption); color: var(--muted) }
+.line, .actions, .heading { justify-content: space-between }
+.heading { min-height: 30px; flex-wrap: wrap }
+.tag { background: #f1f3ef; border-radius: 6px; padding: 4px 9px; gap: 6px; font-weight: 650; overflow-wrap: anywhere }
+label { display: block; font-size: var(--small); font-weight: 750 }
+input, textarea, .picker {
+  background: white; border: 1px solid var(--edge); border-radius: var(--control);
+  transition: border-color var(--speed), background-color var(--speed);
+}
+input:hover, textarea:hover, .picker:hover { border-color: var(--active) }
+input, textarea { width: 100%; padding: 12px; margin-top: 7px; display: block; font-size: .9rem; line-height: 1.6 }
+textarea { min-height: 104px; resize: vertical; color: #293d34 }
+.picker { position: relative; min-width: 0; max-width: 100%; color: var(--forest) }
+.picker svg { position: absolute; pointer-events: none; right: 12px }
+.picker svg:first-child { left: 12px }
+select {
+  appearance: none; background: transparent; width: 100%; min-width: 0; border: none; padding: 0 36px;
+  min-height: 42px; font-weight: 700; field-sizing: content; text-overflow: ellipsis;
+}
+select option { background: white; color: var(--ink) }
+.picker.wide { margin: 7px 0 15px }
+.wide select { padding-left: 13px; font-weight: 600; min-height: 41px; font-size: .875rem }
+dialog {
+  color: var(--ink); width: min(440px, 92vw); border-radius: var(--radius); padding: var(--pad);
+  border: none; box-shadow: var(--raised); overscroll-behavior: contain;
+}
+dialog::backdrop { background: #0e2b2473 }
+dialog p, dialog label { margin-top: 16px; color: var(--muted) }
+dialog .actions { margin-top: 16px }
+meter, audio { display: block; margin-top: 14px; width: 100% }
+meter { height: 24px }
+[role=alert] { color: #a23821; margin-top: 14px }
+[role=alert]:empty { margin: 0 }
+@keyframes enter { from { opacity: .7; transform: translateY(4px) } }
+@keyframes pulse { 50% { opacity: .45 } }
+dialog[open], #notice:not(:empty), #result, details[open] > :not(summary), .changed, main {
+  animation: enter var(--speed) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}

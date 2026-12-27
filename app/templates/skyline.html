@@ -1,0 +1,121 @@
+<svg class="skyline" role="img" aria-label="Stylised city illustration, not a map or delivery area" viewBox="0 0 640 230" preserveAspectRatio="xMaxYMax meet">
+  <defs>
+    <g id="tree"><path d="M0 0v-24" stroke="#345f4c" stroke-width="2"/><ellipse cy="-30" rx="10" ry="21" fill="currentColor"/><path d="M0-5v-32m0 14-5-7m5 3 5-6" fill="none" stroke="#234838" stroke-opacity=".42" stroke-width="1.2"/></g>
+    <g id="home">
+      <path d="M0 0v-36l14-23 14 23V0" fill="#faf7de"/><path fill="#adc4a4" d="M28 0v-36h28V0z"/>
+      <path d="M14-59h27l16 24H28z" fill="currentColor"/><path d="M-1-35l15-24 15 24" fill="none" stroke="currentColor" stroke-width="3"/>
+      <path stroke="#356354" stroke-width="3.1" d="M14-44v6M7-30v6m7-6v6m7-6v6M7-17v6m7-6v6m7-6v6M35-30v6m7-6v6m7-6v6M35-17v6m7-6v6m7-6v6"/>
+    </g>
+    <g id="tower">
+      <path d="M0 0v-57h20V0" fill="#f3edc9"/><path d="M11 0v-57h9V0" fill="#a0b79b"/>
+      <path fill="#295949" d="M-3-56 10-98l13 42z"/><path fill="#437964" d="m-3-56 13-42 2 42z"/>
+      <path stroke="#295949" d="M10-95v-9M5-47v8m5-8v8m5-8v8M5-29v6m10-6v6" stroke-width="2"/>
+    </g>
+    <g id="bird"><path d="M0 0q6-1 10 5 3-7 11-8" stroke="#39664e" stroke-width="1.8" stroke-linecap="round" fill="none"/></g>
+
+  <g id="old-town" transform="translate(-32 9)">
+    <path fill="#5b8966" d="M267 149q78-86 159-56l53 21 161 17v38z"/>
+    <path fill="#f9f0cf" d="M310 112V79h70V58h55v53z"/>
+    <path fill="#cf5d3d" d="M303 80l17-19h57l13 19zm64-20 13-23h47l14 23z"/>
+    <path fill="#873f31" d="m366 60 14-23 16 23z"/>
+    <path d="M310 112V80h19v32m40-6V60l12-20 13 20v47" fill="#e1dcb8"/>
+    <path fill="#fdf2d4" d="M338 103V41h26v62z"/>
+    <path fill="#c1be98" d="M354 41h10v62h-10z"/>
+    <path fill="#b14e37" d="M334 43l17-32 17 32z"/><path fill="#e87750" d="M334 43l17-32 3 32z"/>
+    <path fill="#234f3d" d="M350 12V3h2v9zM344 49h3v7h-3zm7 0h3v7h-3zm7 0h3v7h-3z"/>
+    <path stroke="#42624f" stroke-width="3" d="M344 68v6m5 9v6m27-23v5m8-5v5m16-5v6m9-6v6m9-6v6m9-6v6m-43 7v7m16-7v7m9-7v7m9-7v7m9-7v7m-110-3v5m9-5v5"/>
+    <path fill="#d5cdab" d="M300 124v-13h25v-6h36v-6h44v-6h29v-7h28v40z"/>
+    <path d="M290 131q121-24 207-22v34z" fill="#779977"/>
+    <use href="#tower" transform="translate(478 142) scale(.97 1.19)"/>
+    <use href="#tower" transform="translate(505 142) scale(.97 1.19)"/>
+    <path d="M491 110V96l10-17 11 17v22" fill="#ece3bc"/>
+    <use href="#tower" transform="translate(240 154) scale(.74 .87)"/>
+  </g>
+
+    <g id="harbour">
+      <g fill="#285443" stroke="#285443" stroke-width="2">
+        <path d="M185 153l26-86 26 86h-9l-17-62-17 62zM199 73h22V59h-22z"/>
+        <path d="M183 60h136v4H183zM157 135l53-86 34 8m-43 0 10-24 47 26m44 6v31" fill="none"/>
+        <path d="M285 96h14v11h-14z" fill="#db643a"/>
+      </g>
+      <path d="M325 153V95h141v58" fill="#b55034"/>
+      <path d="M325 102V36q42 48 81-13l60 36v43z" fill="#558481"/>
+      <path d="M325 52q42 48 81-13l60 36m-141 0q42 48 81-13l60 36" stroke="#bad3b8" stroke-width="3" fill="none"/>
+      <path d="M325 36q42 48 81-13l60 36" stroke="#fcf5d6" stroke-width="6" fill="none"/>
+      {% for x in range(336,462,13) %}<path stroke="#f8dfa4" stroke-width="5" d="M{{x}} 110v9m0 7v9"/>{% endfor %}
+      <use href="#tower" transform="translate(508 150) scale(1.2)"/>
+      <path d="M185 155h145l-18 17H201z" fill="#1d4740"/>
+      <path fill="#f3cb6f" d="M211 155v-18h37v18m18 0v-12h29v12"/>
+    </g>
+    <g id="capital">
+      <path d="M385 164 392 12l9 152" fill="#28594c"/>
+      <path d="M392 12V57" stroke="#d05235" stroke-width="4" stroke-dasharray="6 3"/>
+      <circle cx="393" cy="69" r="19" fill="#477a68"/>
+      <path d="M375 65q19-7 36 0v6q-18-6-36 0z" fill="#fff0bd"/>
+      <path fill="#f5d299" d="M198 156V94h155v62z"/>
+      <path fill="#9d593c" d="M187 95V84h180v11zm12-15 76-22 80 22z"/>
+      {% for i in range(6) %}<path fill="#335b4a" d="M{{209+i*24}} 95h12v61h-12z"/>{% endfor %}
+      <path d="M434 156V92h109v64" fill="#f9da97"/>
+      <path d="M448 92q-1-47 41-53 40 6 40 53zM479 40V26h18v14" fill="#38614b"/>
+      <path d="M488 15v20m-26 73v26m26-26v26m26-26v26" stroke="#395746" stroke-width="6"/>
+    </g>
+    <g id="bavaria">
+      <path fill="#ca5a37" d="M221 135l53-58h106v58z"/>
+      {% for x in [316,371] %}
+      <g transform="translate({{x}} 0)">
+        <path fill="#ecbb84" d="M0 155V55h35v100z"/><path fill="#a24d34" d="M25 55h10v100H25z"/>
+        <path fill="#285542" d="M-3 55q-4-25 20-37 24 12 20 37z"/>
+        <path fill="#689273" d="M4 55q-3-24 13-37-8 17-4 37z"/>
+        <path d="M9 65v15m8-15v15m8-15v15M9 90v8m8-8v8m8-8v8" stroke="#325144" stroke-width="4"/>
+        <circle cx="17" cy="111" r="8" fill="#fff6d8"/>
+      </g>
+      {% endfor %}
+      <use href="#tower" transform="translate(470 155) scale(1.35)"/>
+      <use href="#tower" transform="translate(210 158) scale(.92)"/>
+    </g>
+    <g id="clock">
+      <path fill="#b95a3c" d="M305 158V55h61v103z"/>
+      <path fill="#d77c53" d="M310 158V55h30v103z"/>
+      <path d="M298 67V37h11v10h10V37h12v10h10V37h11v10h10V37h11v30z" fill="#a34a34"/>
+      <circle cx="335" cy="91" r="19" fill="#fff3cd" stroke="#793b2d" stroke-width="5"/>
+      <path d="M335 76v15l10 5" stroke="#234940" fill="none" stroke-width="3"/>
+      <use href="#tower" transform="translate(441 155) scale(1.15)"/>
+      <use href="#home" transform="translate(390 157) scale(1.4)" color="#c66340"/>
+    </g>
+    <g id="monument">
+      <path d="M265 158v-19h16v-17h19V82l18-31 16-14h44l19 14 16 31v40h18v17h16v19z" fill="#996b4d"/>
+      <path d="M301 84h112l-18-33h-77zM325 46l9-16h44l10 16z" fill="#d3a678"/>
+      <path d="M315 93v22m15-22v22m55-22v22m14-22v22m-48-57v22m13-22v22" stroke="#594d3b" stroke-width="6"/>
+      <path d="M328 159v-25a28 28 0 0 1 56 0v25" fill="#384e41"/>
+      <path d="M324 143h64m-70 6h76m-82 6h88" stroke="#f4d294" stroke-width="4"/>
+    </g>
+    <g id="cathedral">
+      <path d="M278 150V80l66-33 66 33v70z" fill="#52766b"/>
+      {% for x in [257,377] %}<g transform="translate({{x}} 0)">
+        <path d="M0 156V76L8 48l5 8L24 9l13 47 5-8 7 28v80" fill="#224a3b"/>
+        <path d="M12 81v23m12-29v29m12-23v23M24 37v20" stroke="#a2c2a8" stroke-width="4"/>
+      </g>{% endfor %}
+      <circle cx="341" cy="92" r="18" stroke="#214b3c" stroke-width="5" fill="#e3c982"/>
+    </g>
+    <g id="business">
+      {% for x,h in [(227,66),(282,99),(334,131),(390,74),(449,111)] %}
+      <g transform="translate({{x}} 158)">
+        <path fill="#437068" d="M0 0v-{{h}}h47V0z"/>
+        <path fill="#1f4940" d="M28 0v-{{h}}h19V0z"/>
+        {% for y in range(10,h,10) %}<path stroke="#c3dcca" stroke-width="3" d="M4-{{y}}h20m10 0h8"/>{% endfor %}
+      </g>{% endfor %}
+      <path d="M334 27l23-21 24 21z" fill="#b96340"/>
+    </g>
+    <g id="lunch-van">
+      <ellipse cx="46" cy="42" rx="50" ry="3" fill="#244636" opacity=".23"/>
+      <rect x="1" y="1" width="60" height="36" rx="5" fill="#fff5ce" stroke="#1b4b37" stroke-width="2"/>
+      <path d="M61 9h15l14 16v13H60z" fill="#e95d36" stroke="#1b4b37" stroke-width="2"/>
+      <path d="M66 14h9l9 11H66z" fill="#294f44"/>
+      <path d="M1 30h59v6H1z" fill="#377d52"/>
+      <path fill="#235440" d="M18 16h24q-12 21-24 0m3-8q11-1 8 7-8 1-8-7m10 7q-2-9 10-10-1 11-10 10"/>
+      <circle cx="40" cy="14" r="3" fill="#dc5534"/>
+      {% for x in [17,74] %}<circle cx="{{x}}" cy="37" r="8" fill="#16382e"/><circle cx="{{x}}" cy="37" r="3.5" fill="#faf2cd"/>{% endfor %}
+    </g>
+  </defs>
+  <g id="scene"></g>
+</svg>
