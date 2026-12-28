@@ -1,6 +1,6 @@
 # Sprint progress
 
-**Current status · 27 December 2026** — S0 through S2a finalized. Build 4 is complete and [publicly deployed](https://bellabona-lunch-planner.pages.dev/). Build 1 is next. S3 and S4 are separate and unstarted. See [handover](HANDOVER.md) for the restart checklist.
+**Current status · 28 December 2026** — S0 through S2a finalized. Build 4 is complete and [publicly deployed](https://bellabona-lunch-planner.pages.dev/). Build 1 S3 awaits review. S4 has not started. See [handover](HANDOVER.md) for the restart checklist.
 
 Use Git history and the private remote SHA to confirm finalization. Earlier entries preserve review-time findings. The release record below supersedes pending S2 and S2a statuses.
 
@@ -62,3 +62,37 @@ Use Git history and the private remote SHA to confirm finalization. Earlier entr
 - **Hosted rehearsal** — Verified restricted database access and TLS, gateway and origin behavior, and genuine Turnstile. One fictional submission returned 201 with one enquiry, task and activity. Fresh proofs gave the original receipt on replay (200) and conflict on changed data (409). Expired and reused proofs returned 403. Counts stayed unchanged during replay checks.
 - **Public release** — Direct Upload to Pages production at 19:51:26 UTC, deployment `4af1eff9-9bc1-4d13-b083-b9e40f822303`. Approved artifact SHA-256 `e1528f1aca9097f6ab9ab26eeb9a2057bc14f183343a51903dfb295b2573e13a`. Public HTTPS returned 200, resolving the earlier 522. Nine assets and headers matched. Clean browser checks covered DE/EN, three widths, calculations, exclusions and form validation. No pre-widget console errors. Normal Chrome loaded genuine Turnstile. No additional public enquiry was submitted.
 - **Limits** — Physical second-device and laptop-off submission and replay remain untested. Manual retention review first due 26 January 2027 at 18:09 UTC. Demo activity contributes zero qualified companies. Preserve the private release evidence and the S1 holdout findings.
+
+## S3 · Lead Intelligence · awaiting review
+
+- **Base** — `59a5d6917204b47fc7837e220185232f121c8966`. Local dedicated PostgreSQL databases, restricted roles, leased jobs, scoped evidence, field decisions, AI checks, usage ledger and private dashboard. See [operations and limits](research.md).
+- **Pilot** — 12 screened employer candidates processed, six supported city addresses, one local team lower bound, no verified purchasing authority or complete records. No confirmed fresh signal or site lunch coverage. A second city returned ten raw hits and no accepted candidate in its one-query preview. The Nuremberg snapshot checksum was unchanged.
+- **Cost** — Across both cities 107 reserved, 91 reported, including the initial 30 reserved and 20 reported. Eight unresolved calls and one rate limit remain reserved. Usage endpoint counters did not reconcile. No billing changes.
+- **Evaluation** — Frozen 26-field sample, 18/18 valid model responses. Four accepted positives from ten expected, all four supported. 22 abstentions and 20/26 exact target decisions. Workforce recall 0/3. S1 results remain unchanged. Preserve ignored evaluation files.
+- **Checks** — 118 pytest and seven Node intake checks passed. Staging covered claim races, cancellation, competing final reservations, replay, restart, quota, 429 and timeout. Both original dashboard suites and research Chromium checks passed after fixing mobile overflow and stale reads. CRM read and calculator smoke only. An accidental Node invocation of the Deno integration probe failed before connecting. No hosted retest, public changes, outreach or S4 work.
+- **Next** — Await explicit review. Improve local attribution and extraction coverage before scaling. No staged files, commit or push.
+
+## FIX S3 · Replacement review pending
+
+- Base `59a5d6917204b47fc7837e220185232f121c8966` matches the private remote main. The previous working snapshot `a1cc82399da14be2c0f79a71ebf88f855673eeb9b1eeb13ac6321f4e73841699` and database backup are retained privately. All 51 parent documents matched after recovery.
+- Local changes cover source screening and origin, field queries, scope-aware passages, numerical bounds, independent evidence checks, public roles, employer and site benefits, dated events and missing-field explanations. Additive local screening migration. Normal app on 8768 verified in two isolated browser sessions.
+- All twelve reprocessed. Seven supported local addresses by automated review, nine including independent checks. Six verified professional identities, one relevant candidate, no purchasing authority. One employer and matching site canteen confirmed independently. One subset supports 30 staff. No supported 50-person minimum, complete records, genuine interest or verified fresh events.
+- New 48-case frozen set measured 24/26 recall, 15/15 workforce, 24/24 target precision, 22/22 correct abstentions and 2/4 event recall. Only three of the 24 accepted targets had model agreement. Known 26-case replay reached 8/10. Both datasets are now known. No S1 holdout changes.
+- Recovery spent 22 reported credits on 27 reservations. Cumulative 113 reported and 134 reserved. The 135 gate remains. Usage counters lag and the conservative balance is an estimate. See [operations](research.md).
+- 147 Python and seven Node tests passed. Staging database, restart, quota, cancellation, duplicate prevention, mocked pipeline, recovery, dashboard, isolation, CRM read, calculator and keyboard/layout checks passed. No hosted changes, real outreach, S4 implementation, staging of files, commit or push. Review the replacement manifest before any finalization.
+
+## FIX S3 · Final offline architecture review pending
+
+- Base `59a5d6917204b47fc7837e220185232f121c8966` on main. Prior 45-file review `65008fff4fa104d241de99e2b81b960fad931d2be4157d6964becc28b93ca741` verified and archived privately with a local database backup.
+- Added explicit activity classification, separate completeness and eligibility states, four configurable discovery channels, research triage, company ceilings, source screening, employer and event resolution, department evidence and independent local proposals. Dashboard changes show status, review clues and AI contribution.
+- Offline reconstruction only. Two of twelve have supported industries. Nine have cited addresses. Six have verified professionals, one relevant buyer. One local subset of 30, no proven minimum of 50. Group meal provision needs entity confirmation. Seven of the original twelve warrant enrichment. A historical selection simulation retained eleven of twelve cited pages, with zero previously labelled off-task among 35 chosen.
+- First-pass combined exact claims on three separate frozen sets were 16/19, 14/16 and 8/9 with one unsupported acceptance each. No validated incremental AI claim or AI veto loss. Fixed two variants of planned meals and a combined-city workforce error. Known targets match 74/74 earlier and 71/72 newer under strict date scoring.
+- 178 Python and seven Node checks passed. Staging database, isolation, restart, quota, mock provider, CRM read, calculator preview, private pilot read and synthetic desktop/mobile browser suites checked. Ledger remains 113 reported, 134 reserved at gate 135. No external research, hosted changes, deployment, outreach, commit, push or S4 work. Await user review. Exact manifest and results are in ignored `private/s3-final/`.
+
+## FIX S3 · Employer resolution review pending
+
+- Verified the 55-file approved snapshot `1dc2776d69b1dc90f1465a968e1f8cc1ef54d0f0c07468a368f0bcd6eec7abef` on main at `59a5d6917204b47fc7837e220185232f121c8966`. Archived it and the preceding validation privately.
+- Live validation before this fix consumed 12 reservations and reported 10 credits. None of its four initial automatic selections was a defensible employer. Four operator-selected records were saved. The gate is closed at 146 reserved, 123 reported. No provider traffic or gate change during this offline repair.
+- Source classification and employer attribution now precede enrichment. Verified domain evidence, provisional names, report estimates, historical event timing and leadership are distinct. Research model selection is server-side. No Sprint 1 changes.
+- On the same 33 hits, exact normalized names matched 11 of 13 reference employers among 14 proposals. All four focal names recovered. No previous publisher selected. Exact cached responses for zero, two and four identity lookup slots resolved one, three and four domains. One query had no saved response. No new minimum, current buyer, authority, interest or AI-only fact. One report estimate, one executive identity and a historical branch lead became visible.
+- 232 Python and seven Node tests passed. Staged PostgreSQL with synthetic data, worker mocks, authenticated history, browser isolation and dashboard checks exercised. Preserve all 82 historical snapshots. No staging of Git files, commit, push, deployment or Sprint 4 work. Await user review.

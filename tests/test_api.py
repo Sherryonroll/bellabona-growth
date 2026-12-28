@@ -243,3 +243,31 @@ async def test_cross_session_revision_and_expiry(setup):
     client.access.sessions[client.cookies["growth_session"]].expires = 0
     assert (await client.post(URL, json=data)).status_code == 401
     assert not stub.calls
+
+async def test_research_access_stale_read_and_recovery(setup,monkeypatch):
+    from app.research import api
+    client,_=setup
+    assert (await client.get("/research")).status_code==401
+    assert (await client.get(BASE+"research")).status_code==401
+    c=await login(client)
+    assert (await client.get("/research")).status_code==200
+    assert (await client.post(BASE+"research",json={},headers={"x-csrf-token":"bad"})).status_code==403
+    def down(*args):
+        raise OSError("sensitive connection data")
+    monkeypatch.setattr(api,"read",down)
+    result=await client.get(BASE+"research")
+    assert result.status_code==503 and "sensitive" not in result.text
+    def late(*args):
+        import time
+        time.sleep(.15)
+        return {"old":"private"}
+    monkeypatch.setattr(api,"read",late)
+    task=asyncio.create_task(client.get(BASE+"research?brief=true"))
+    await asyncio.sleep(.035)
+    assert (await client.put(BASE+"campaign",json={"city":"Hamburg","persona":c["persona"],"revision":c["revision"]})).status_code==200
+    result=await task
+    assert result.status_code==200 and "private" not in result.text
+    assert (await client.post(BASE+"research",json={**submission(c),"city":c["city"],"persona":c["persona"],
+        "request":str(uuid4())})).status_code==422
+    assert (await client.post(BASE+"research",json={"revision":c["revision"],"city":c["city"],
+        "persona":c["persona"],"request":str(uuid4())})).status_code==409

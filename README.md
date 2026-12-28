@@ -2,11 +2,11 @@
 
 **Build 4 is complete and public.** The [Office Lunch Planner](https://bellabona-lunch-planner.pages.dev/) is an independent bilingual assessment demo for fictional data only. Cloudflare Pages serves the calculator. Supabase handles verified submissions and creates private follow-up tasks. The private dashboard stays local.
 
-Read the [project handover](docs/HANDOVER.md) for verified milestones and remaining checks. Build 1 is next, with discovery in S3 and ranking and export in S4. Neither sprint has started.
+Read the [project handover](docs/HANDOVER.md) for verified milestones and remaining checks. [Lead Intelligence](docs/research.md) adds private discovery, worker recovery, evidence and review in S3. Ranking and export remain in S4.
 
 For local submission tests, start the isolated Compose stack in the [S2 operator guide](docs/planner.md). The calculator and console can run independently during a storage outage. Keep automated tests off the public intake.
 
-Private city-launch assessment. The internal dashboard starts in Nuremberg with Office Manager selected. The target is 20 qualified companies in 30 days. The four pipeline counts and three supporting counts under Stage definitions stay at zero. Synthetic tests never create leads.
+Private city-launch assessment. The internal dashboard starts in Nuremberg with Office Manager selected. The target is 20 qualified companies in 30 days. The overview reads the latest scoped research for discovery, research and buyer counts. Synthetic tests and private research never create qualified leads.
 
 ## Run locally
 
@@ -21,6 +21,8 @@ In a second terminal at the same location run
 ```powershell
 Start-Process .\private\open.html
 ```
+
+For the persisted research workspace, open the separate private research launcher described in [research operations](docs/research.md). The regular launcher opens a fresh workspace. Non-default ports append the port number to both launcher names.
 
 The private launch file signs the browser into [the loopback dashboard](http://127.0.0.1:8765/). Open it once per session. A direct visit before sign-in returns HTTP 401. Keep the file private. It contains a random access token for this process. Anyone with local access to that file can sign in. The HttpOnly session lasts one hour. Reopening the file starts a fresh campaign session. Reload other tabs after signing in again.
 

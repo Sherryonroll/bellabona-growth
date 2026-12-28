@@ -20,16 +20,21 @@ def failure(request: Request, problem: Problem) -> JSONResponse:
 class Access:
     def __init__(self) -> None:
         self.launch = secrets.token_urlsafe(32)
+        self.pilot = secrets.token_urlsafe(32)
         self.sessions: dict[str, Session] = {}
 
     def sign_in(self, token: str) -> Response:
-        if not secrets.compare_digest(token.encode(), self.launch.encode()):
+        pilot = secrets.compare_digest(token.encode(), self.pilot.encode())
+        if not pilot and not secrets.compare_digest(token.encode(), self.launch.encode()):
             raise Problem(403, "login", "Reopen the current private launch file.")
         self.sessions = {key: value for key, value in self.sessions.items() if value.expires > monotonic()}
         if len(self.sessions) >= 32:
             raise Problem(429, "sessions", "Too many sessions. Restart the local server.")
         key = secrets.token_urlsafe(32)
         self.sessions[key] = Session()
+        if pilot:
+            from .research.store import PRIVATE
+            self.sessions[key].workspace = (PRIVATE / "operator").read_text().strip()
         # A same-origin navigation after the file POST allows a Strict cookie.
         response = Response('<!doctype html><meta http-equiv="refresh" content="0;url=/">'
                             '<a href="/">Open dashboard</a>', media_type="text/html")

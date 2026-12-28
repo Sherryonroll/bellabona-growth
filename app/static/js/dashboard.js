@@ -9,6 +9,21 @@ const city = el('city'), persona = el('persona'), scenario = el('scenario'), inp
 let campaign = {run: el('main').dataset.run, city: city.value, persona: persona.value, revision: el('main').dataset.revision}
 let running, saving = false, notification, pending, lastCancel = -Infinity, checkId = 0
 paintCity(campaign.city)
+async function updatePipeline() {
+  const counts = document.querySelectorAll('.pipeline li b')
+  counts.forEach(el => {el.textContent = '0'})
+  const badge = document.querySelector('.pipeline-label span')
+  badge.textContent = 'Preview · no live activity'
+  try {
+    const data = await api('research?brief=true')
+    if (data.revision !== campaign.revision || !data.run || data.synthetic) return
+    const rows = data.rows
+    const values = [rows.length, rows.filter(r=>r.researched).length, rows.filter(r=>r.values.buyer).length, 0]
+    counts.forEach((el,i) => {el.textContent = values[i]})
+    badge.textContent = 'Latest research · ' + data.run.state
+  } catch { badge.textContent = 'Research unavailable' }
+}
+updatePipeline()
 
 async function api(path, method = 'GET', body, signal) {
   const request = await fetch('/api/v1/' + path, {
@@ -132,6 +147,7 @@ function cancel() {
 function applyCampaign(next) {
   const moved = next.city !== campaign.city
   campaign = next
+  updatePipeline()
   const main = el('main')
   main.dataset.revision = next.revision
   main.dataset.run = next.run

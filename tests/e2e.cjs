@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const { pathToFileURL } = require('node:url')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
-const shots = 'private/screenshots/'
+const shots = process.argv.includes('--s3') ? 'private/s3-resolution/regression/' : 'private/screenshots/'
 const endpoint = '**/api/v1/intelligence/analyse'
 
 async function run() {
@@ -37,7 +37,7 @@ async function run() {
         return stream
       }
     })
-    await page.goto(pathToFileURL('private/open.html').href)
+    await page.goto(pathToFileURL(process.argv.includes('--s3') ? 'private/research/launch-8766.html' : 'private/open.html').href)
     await page.waitForSelector('#backend[data-state=Available]')
     await page.waitForSelector('#refresh:enabled')
     const byId = id => page.locator('#' + id)
@@ -60,7 +60,8 @@ async function run() {
     assert.equal(await text('microphone'), 'Not tested')
     assert.deepEqual(await page.locator('.pipeline b').allTextContents(), Array(4).fill('0'))
     assert.match(await page.locator('.stages').textContent(), /Ranked 0 · Drafted 0 · Interested 0/)
-    assert.equal(await page.locator('.upcoming').count(), 7)
+    assert.equal(await page.locator('.upcoming').count(), 6)
+    assert.equal(await page.locator('nav a[href="/research"]').count(), 1)
     for (const [width, name] of [[1440,'desktop'],[768,'tablet'],[390,'mobile'],[320],[901],[1024],[1141],[1280]]) {
       await page.setViewportSize({width, height: width === 390 ? 844 : 900})
       await page.evaluate(() => document.activeElement?.blur())

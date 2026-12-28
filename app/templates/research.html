@@ -1,0 +1,52 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}">
+<title>Lead Intelligence · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+{% for style in ['base','dashboard','research'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
+<script type="module" src="/static/js/research.js"></script></head>
+<body><a class="skip" href="#main">Skip to research</a>
+{% set prefix="/" %}{% set research_page=true %}{% include "rail.html" %}
+<div class="workspace"><header>
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>Lead Intelligence</strong><span class="compact-brand">Bella&amp;Bona</span>
+<div class="conditions"><span class="simulation">{{ icon('flask',16) }}Private · no outreach</span></div></header>
+<main id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
+<section class="campaign" data-city="{{ campaign.city }}">{% include "skyline.html" %}
+<div class="scope"><h1 id="cityTitle">{{ campaign.city }}</h1><p>Workplace lunch research</p></div></section>
+<form id="settings" autocomplete="off">
+<div class="criteria">
+<label>City<input name="city" list="cities" required maxlength="48" value="{{ campaign.city }}"></label>
+<datalist id="cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
+<label>Buyer<select name="persona">{% for p in personas %}<option {{ 'selected' if p==campaign.persona }}>{{ p }}</option>{% endfor %}</select></label>
+<label>Radius (km)<input type="number" name="radius" min="1" max="100" required value="25"></label>
+<label>Min. staff<input type="number" name="minimum" min="1" max="100000" required value="50"></label>
+<label>Companies<input type="number" name="target" min="1" max="15" required value="10"></label>
+<button id="discover">{{ icon('search',17) }}Discover companies</button></div>
+<details><summary>Sources and freshness</summary><div class="more">
+<label>Languages<select name="locale"><option value="de+en">German &amp; English</option><option value="de">German</option><option value="en">English</option></select></label>
+<label>Vacancy age (days)<input name="hiring_days" type="number" min="1" max="180" required value="60"></label>
+<label>Office change age (days)<input name="move_days" type="number" min="1" max="730" required value="365"></label>
+<label>Domain delay (seconds)<input name="domain_delay" type="number" min="1" max="60" required value="2"></label>
+</div></details></form>
+<p id="error" role="alert" hidden></p>
+<section class="tracker" aria-label="Progress">
+<div class="tools"><strong id="stage" role="status">Loading research…</strong>
+<select id="history" aria-label="Research history"></select>
+<button class="secondary" id="pause" hidden>Pause</button><button class="secondary" id="cancel" hidden>Cancel run</button>
+<button class="secondary" id="refresh">Refresh</button></div>
+<div id="metrics"></div><p id="cost"></p><p id="problem"></p><details id="screening" hidden><summary></summary><div></div></details></section>
+<section class="directory"><div class="tools"><h2>Companies</h2>
+<input type="search" id="find" aria-label="Search companies" placeholder="Search companies…" autocomplete="off">
+<select id="filter" aria-label="Filter companies"><option value="all">All companies</option><option value="review">Needs review</option><option value="buyer">Buyer candidate</option><option value="professional">Verified professional</option><option value="employer_lunch">Employer meal benefit</option><option value="address">Location verified</option><option value="local">Local workforce</option><option value="signal">Buying signals</option></select>
+<select id="sort" aria-label="Sort companies"><option value="name">Name A–Z</option><option value="size">Local staff, highest first</option><option value="gaps">Fewest gaps</option></select></div>
+<div class="grid"><table><thead><tr>{% for h in ['Company / Industry','Location','Local staff','Lunch','Signals','Buyer','Evidence','Status'] %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty">Loading…</p>
+<div class="tools foot"><span id="page"></span><button class="secondary" id="prev">Previous</button><button class="secondary" id="next">Next</button></div>
+</section>
+</main></div>
+<dialog id="detail" aria-labelledby="name"><div class="tools top"><h2 id="name"></h2>
+<button class="secondary" id="close" autofocus>Close</button></div><div id="body"></div></dialog>
+</body></html>

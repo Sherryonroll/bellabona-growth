@@ -53,6 +53,7 @@ class Change(Selection):
 
 @dataclass
 class Session:
+    workspace: str = field(default_factory=lambda: token_hex(16))
     campaign: Campaign = field(default_factory=lambda: Campaign(city=CITIES[0], persona=PERSONAS[0]))
     csrf: str = field(default_factory=lambda: token_urlsafe(32))
     expires: float = field(default_factory=lambda: monotonic() + 3600)

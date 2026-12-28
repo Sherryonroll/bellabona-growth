@@ -1,6 +1,6 @@
 # Bella&Bona Growth OS handover
 
-**27 December 2026 · Build 4 complete and public · Build 1 next.** S3 and S4 are separate, unstarted sprints. Wait for an explicit start instruction. The release revision below is a historical anchor. Check current HEAD each session.
+**28 December 2026 · Build 4 public · Build 1 in progress.** S3 repaired locally and awaiting replacement review against base `59a5d69`. S4 has not started. See [research operations](research.md) and [progress](progress.md). Check current HEAD each session.
 
 Start with [AGENTS.md](../AGENTS.md), the top of [progress](progress.md), the relevant private playbook section and Git status. Read only modules needed for the task. Refresh this page after each completed build.
 
@@ -10,7 +10,7 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 
 | Build | Required outcome | State |
 |---|---|---|
-| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | Next |
+| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S3 pilot in review, S4 pending |
 | 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | Planned |
 | 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Planned |
 | 4 | Public calculator showing value first, validated fictional name, company, work email and headcount, one CRM enquiry and automatic task | Deployed |
@@ -19,7 +19,7 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 
 One local Python process serves the authenticated Growth OS console through FastAPI, Uvicorn, Jinja2 and small JavaScript modules. Pydantic validates contracts. HTTPX calls local Ollama. Campaign sessions are temporary. CRM records persist in PostgreSQL.
 
-The static public calculator computes in-browser. Only intake requires hosted services. Cloudflare Pages serves files, a Supabase Deno Edge Function verifies Turnstile and recalculates inputs, and PostgreSQL commits the result. The public path is independent of the laptop and AI. Research jobs and a separate worker are planned.
+The static public calculator computes in-browser. Only intake requires hosted services. Cloudflare Pages serves files, a Supabase Deno Edge Function verifies Turnstile and recalculates inputs, and PostgreSQL commits the result. The public path is independent of the laptop and AI. S3 adds a separate research worker and dedicated local databases on the isolated Compose service.
 
 ## 3. Verified Git milestones
 
@@ -143,7 +143,19 @@ Follow [AGENTS.md](../AGENTS.md). One explicit START per sprint. Review the exac
 
 ## 17. Next objective · Build 1
 
-**S3 only when requested.** Start small with authorized public sources, a capped Tavily adapter, provenance, restartable jobs and checkpoints. Capture domain, site address, industry, local staffing range and basis, canteen status, public buyer and role, URL, excerpt, date and confidence. Detect recent local moves separately from active office or HR hiring. Deduplicate aliases and branches. Test wrong city, stale or hostile content, provider timeout and restart. Label fixtures, cached results and live evidence separately.
+**Earlier FIX S3 checkpoint.** Preserve both local databases, the paired volume, operator and DPAPI files, original private review and ignored `private/s3-fix/` checkpoint. All 51 parent documents matched the backup. Start the regular private application on 8768 and use the matching research launcher as described in [operations](research.md). Leave the worker off. Use the latest Nuremberg run with Office Manager. Earlier evidence remains selectable.
+
+Nine of twelve candidates now have local address evidence including two supplied by separate public source checks. Six have verified public professionals, one is a relevant candidate. One has canteen evidence. The sole local subset supports 30 people. None proves the 50-person minimum, a qualifying dated event, purchase authority, full evidence or genuine interest. Do not extrapolate to S4. Historical recall was 4/10, repaired known replay 8/10. The new frozen sample yielded 24/26 positives including 15/15 workforce but only 2/4 events. It is now known. Qwen disagreed with many valid counts. Keep direct evidence validation separate.
+
+**Earlier offline S3 checkpoint.** Keep the worker off. See the field matrix in [research operations](research.md) and the ignored `private/s3-final/S3-review.md`, `snapshot.sha256`, `before.zip` and `before.pgdump`. These preserve the superseded 65008fff review and its evidence. The 12 existing records were read without replacing them. Reconstructed screening gives two priority, five standard, three deferred and two excluded. Seven previous rejects remain excluded. Two industries now have specific first-party activity evidence. Nine addresses, six professionals, one relevant buyer candidate and a local subset of 30 remain. The earlier canteen observation is group-level pending employer verification. No eligible workforce, dated buying signals, interest or qualified lead.
+
+Qwen now proposes claims independently. Direct rules survive abstention. The final pilot sample gave zero accepted proposals on 21 passages across 11 companies. Three separately frozen evaluations gave zero additional supported claims. First passes had two planned-meal errors and one shared-city total error, subsequently corrected. Known replay was 74/74 on v1–2 and 71/72 on v3–5 under strict scoring. One gold event date is only a posting date. Keep the distinction. The selector retained 11 of 12 previously cited URLs with zero known off-task pages among 35 chosen in the reconstructed pool. No measured provider savings. A controlled four-channel validation would require separate authorization, gate and balance review. No scale-up recommended.
+
+At the earlier checkpoint, 134 of 150 credits were reserved, 113 reported, one reservation open at the 135 gate. The supervised validation below supersedes those figures.
+
+**Latest S3 review pending • employer resolution.** See ignored `private/s3-resolution/review.md`, `snapshot.sha256`, `before.zip` and the [operating guide](research.md). The subsequent limited validation is in ignored `private/s3-live/`. It raised the gate with approval and left 146 reserved of 146 allowed, 123 individually reported. The conservative balance was 850 with a floor of 848. Account counters lagged. Keep all reservations, keep the worker off and allocate no further credits. All 82 database snapshots remain historical. The new evidence is an offline file replay only.
+
+Review screening subjects separately from published domains. Four focal employers recovered by name. With the default two identity lookups, three websites matched exact retained queries. Four lookup slots yielded all four. Precision against the private prior shortlist was 11/14, recall 11/13. A site table yielded a report estimate only. A branch opening is historical and a move lacks a year. No current threshold, qualified lead or validated AI increment. The offline result supports supervised use with human review, not unattended scale. Check the latest private manifest before any finalization.
 
 **S4 requires its own start.** Expand toward 50+, disclose shortfalls, apply configurable scoring, explain the top ten and export private spreadsheet-safe CSV plus a sanitized sample. Test ties, duplicates and city changes.
 

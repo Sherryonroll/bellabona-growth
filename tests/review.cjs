@@ -3,7 +3,7 @@ const {chromium} = require('playwright')
 const {pathToFileURL} = require('node:url')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
-const out = 'private/fix/'
+const out = process.argv.includes('--s3') ? 'private/s3-resolution/regression/' : 'private/fix/'
 const analyse = '**/api/v1/intelligence/analyse'
 const live = process.argv.includes('--live')
 const errors = []
@@ -18,7 +18,7 @@ async function open(browser) {
     errors.push('Unexpected request outside the app')
     return route.abort()
   })
-  await page.goto(pathToFileURL('private/open.html').href)
+  await page.goto(pathToFileURL(process.argv.includes('--s3') ? 'private/research/launch-8766.html' : 'private/open.html').href)
   await page.waitForSelector('#refresh:enabled')
   await page.evaluate(() => document.fonts.ready)
   return page

@@ -6,6 +6,7 @@ from .campaign import Session
 from .core import Problem
 from .evidence import Analysis, prepare, verify
 from .ollama import Ollama
+from .gpu import priority
 
 
 class Intelligence:
@@ -28,7 +29,10 @@ class Intelligence:
         items = prepare(body.text, campaign.city)
         session.seen.add(body.submission)
         async with self.slot:
-            task = asyncio.create_task(self.provider.infer(items))
+            async def interactive():
+                async with priority():
+                    return await self.provider.infer(items)
+            task = asyncio.create_task(interactive())
             try:
                 async with asyncio.timeout(50):
                     while not task.done():
