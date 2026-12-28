@@ -31,6 +31,8 @@ def classify(line,local,put):
     for m in matches:
         if re.search(r"\d\s+$",line[:m.start()]) or re.match(r"\s*(?:FTE|Vollzeitäquivalente)",line[m.end():],re.I):
             continue
+        if re.search(r"(?i)\b(?:FTE|Vollzeitäquivalente|full.time equivalents?)\b",line):
+            continue
         mod=(m["mod"] or "").casefold()
         n=integer(m["n"])
         end=integer(m["end"]) if m["end"] else None
@@ -38,7 +40,7 @@ def classify(line,local,put):
             continue
         scope="unclear"
         field="workforce"
-        if re.search(r"kapazität|capacity|desk|plätze|raum für|platz für|space for|fits up to",line,re.I):
+        if re.search(r"kapazität|capacity|desk|plätze|raum für|platz für|space for|fits up to|seats|ausgelegt für",line,re.I):
             scope="capacity"
         elif re.search(r"täglich|daily|per day|jeden tag|anwesen|vor ort an|on (?:mondays|tuesdays)|come in",line,re.I):
             scope="attendance"
@@ -98,22 +100,27 @@ def report(text,profile,row,city,emit):
     """Read an employee table only when one employer and one site are explicit."""
     from .discovery import norm
     from .context import other_employer
-    header=row["title"]
+    header=row["title"]+" "+text[:175]
     if not re.search(r"(?i)bericht|report|umwelterklärung|environmental statement",header):
         return
     year=re.search(r"\b20\d\d\b",header)
     if not year or int(year[0])>int(row["retrieved"][:4]):
         return
     name=profile.get("legal") or profile.get("name")
-    if not name or norm(name) not in norm(text) or other_employer(text,profile):
+    if not name or norm(name) not in norm(text):
+        return
+    operator=re.search(r"\b("+re.escape(name)+r" (?:SE|AG|GmbH)) Standort "+city,text[:240])
+    if not operator and other_employer(text,profile):
         return
     site=re.search(r"(?i)(?:standort|site)\s+"+city,text)
-    if not site or re.search(r"\b(?:Standort|Site) (?!"+city+r")[A-ZÄÖÜ][\w-]{2,}\b",text):
+    if not site or re.search(r"\b(?:Standort|Site) (?!Der Standort|"+city+r")[A-ZÄÖÜ][\w-]{2,}\b",text):
         return
     table=re.compile(r"(?i)\b(?:Anzahl (?:der )?(?:Mitarbeiter(?:innen)?|Beschäftigten)|number of employees)"
-                     r"[ :]+(?:(ca\.?|rund|approximately|about) )?("+NUM+r")(?=\s*(?:•|$))")
+                     r"[ :]+(?:(ca\.?|rund|approximately|about) )?("+NUM+r")(?P<note> [1-9])?(?=\s*(?:•|\uf0b7|$))")
     for match in table.finditer(text):
         before=text[max(0,match.start()-170):match.start()]
+        if operator and other_employer(text[:240]+" "+before,dict(profile,legal=operator[1])):
+            continue
         if not re.search(r"(?i)standort in zahlen|site in figures|(?:standort|site)\s+"+city,before):
             continue
         if re.search(r"(?i)umsatz|EUR|weltweit|konzern|FTE|Vollzeitäquivalent|prognose|geplant|million",before):
@@ -122,9 +129,53 @@ def report(text,profile,row,city,emit):
         if not 0<count<=1000000:
             continue
         # A report edition is not a census date. Never silently turn it into a current floor.
-        emit("local",match[0],match[0],before+match[0],
-             "Site employee table. Report edition only, measurement date unknown. No current floor.",
-             scope="site",kind="reported approximation" if match[1] else "reported headcount",
+        value=match[0].removesuffix(match["note"] or "")
+        emit("local",value,value,before+match[0],
+             "Site employee table. Report edition only, measurement date unknown. No current floor."+
+             (" Detached footnote, check definition." if match["note"] else ""),
+             scope="site",footnote=(match["note"] or "").strip() or None,
+             kind="reported approximation" if match[1] else "reported headcount",
              lower=None,upper=None,approximate=count if match[1] else None,reported=count,
              report_year=int(year[0]),unit="employees",site_evidence=site[0],employer=name,
              measurement_date=None,independent=True,estimate=True)
+
+
+def indicators(claims):
+    """Keep unit-bearing clues visible even when ineligible for a headcount floor."""
+    seen=set()
+    result=[]
+    for c in claims:
+        scope=c.get("scope","")
+        if c["field"] not in ("capacity","workforce","local","global","company_staff","archive_staff","co_tenant"):
+            continue
+        if c["field"]=="co_tenant":
+            kind="separate employer"
+        elif c["status"]=="conflict":
+            kind="conflicting estimates"
+        elif c["field"]=="archive_staff":
+            kind="historical external clue"
+        elif c.get("unit")=="FTE":
+            kind="full-time equivalents"
+        elif scope=="capacity" or c["field"]=="capacity":
+            kind="workplace capacity"
+        elif "multiple" in scope:
+            kind="multiple sites"
+        elif c["field"] in ("company_staff","global") or scope=="national":
+            kind="company or broader total"
+        elif c.get("report_year") or c.get("measurement_date"):
+            kind="historical site report"
+        elif scope=="site" and c["status"]!="supported":
+            kind="unverified site mention"
+        elif scope=="site":
+            kind="single-site "+str(c.get("kind","estimate"))
+        else:
+            kind=scope or "unknown"
+        signature=(c["url"],kind,c["value"])
+        if signature in seen:
+            continue
+        seen.add(signature)
+        result.append(dict(type=kind,unit=c.get("unit") or ("capacity" if scope=="capacity" else "people"),
+            location=c.get("site_evidence") or scope,value=c["value"],url=c["url"],ref=c["ref"],
+            reported=c.get("measurement_date") or c.get("report_year"),context_year=c.get("context_year"),published=c.get("published"),
+            retrieved=c["retrieved"],method=c["reason"],status=c["status"]))
+    return result

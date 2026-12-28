@@ -28,19 +28,22 @@ def enrich(job,cfg,provider,profile,judge):
     cap=job["ceiling"]
     from .sources import select
     try:
+        if cfg.commercial:
+            from .commercial_sources import retrieve
+            retrieve(provider,job,cfg,profile,rows,audit,asked)
         # Prefer an already located branch or event to a speculative query.
-        if not select(rows,profile,cfg)[0] or cap>=3 or (cap==2 and profile.get("priority")=="Priority"):
+        elif not select(rows,profile,cfg)[0] or cap>=3 or (cap==2 and profile.get("priority")=="Priority"):
             supplement(job,cfg,provider,profile,rows,errors,asked,audit,1)
         else:
             supplement(job,cfg,provider,profile,rows,errors,asked,audit,0)
-        if cap>=4 and not errors and profile.get("priority")=="Priority":
+        if not cfg.commercial and cap>=4 and not errors and profile.get("priority")=="Priority":
             supplement(job,cfg,provider,profile,rows,errors,asked,audit,min(cap-3,2))
     except Retry:
         raise
     except Gap as exc:
         errors.append(str(exc))
     return dict(classify(profile,rows,cfg,judge,errors),followed_up=bool(asked),
-                selection=audit,attempted_fields=asked)
+                selection=audit,attempted_fields=asked,planned_queries=job.get("planned_queries",[]))
 
 
 def supplement(job,cfg,provider,profile,rows,errors,asked=None,audit=None,count=1):
@@ -65,10 +68,18 @@ def supplement(job,cfg,provider,profile,rows,errors,asked=None,audit=None,count=
         errors.append(str(exc))
 
 
-def classify(profile,rows,cfg,judge,errors):
+def classify(profile,rows,cfg,judge,errors,*,provider=None,limit=8,cache=None):
     from .events import clues
     from .subjects import key as org_key
-    result=evaluate(profile,rows,cfg,judge)
+    if cfg.commercial:
+        from . import extraction, pipeline
+        if provider is None and judge is interpret:
+            provider=extraction.Ollama()
+        result=evaluate(profile,rows,cfg,None)
+        audit=pipeline.extract(profile,rows,cfg,provider,limit,cache)
+        pipeline.merge(result,audit)
+    else:
+        result=evaluate(profile,rows,cfg,judge)
     from .sources import canonical
     events={}
     full=set()
@@ -107,6 +118,10 @@ def beat(job,stop):
 
 def process(job,provider,judge=interpret):
     cfg=store.Settings.model_validate(job["config"])
+    if job.get("unit","").startswith("verify-") or job.get("unit","").startswith("workforce-") and job["unit"][10:].isdigit():
+        raise Gap("Supervised allocation only. Reconcile interrupted order.")
+    if cfg.commercial and provider is not None and getattr(provider,"pilot_run",None)!=job["run"]:
+        raise Gap("No approved worker for this commercial run.")
     if job["attempts"]>3:
         store.finish(job,"failed","Recovery limit reached.")
         return
@@ -123,7 +138,7 @@ def process(job,provider,judge=interpret):
                      "" if len(profiles)==cfg.target else "Fewer distinct sites than requested.",profiles=profiles)
     else:
         with store.tx(job["workspace"],worker=True) as db:
-            job["verification"]=bool(db.execute("select 1 from snapshots where run=%s and identity=%s",
+            job["has_snapshot"]=bool(db.execute("select 1 from snapshots where run=%s and identity=%s",
                     (job["run"],job["unit"])).fetchone())
             profile=db.execute("select profile from companies where run=%s and identity=%s",
                                (job["run"],job["unit"])).fetchone()["profile"]
@@ -135,9 +150,22 @@ def process(job,provider,judge=interpret):
             if "focus" in profile or "passages" in profile:
                 if provider is None:
                     raise Gap("Online pass requires the dedicated worker.")
-                focus(job,cfg,provider,profile,rows,errors)
+                if cfg.commercial and "focus" in profile:
+                    from .commercial_sources import retrieve
+                    job["parent"]=UUID(profile["parent"])
+                    job["attempted_fields"]=[]
+                    try:
+                        retrieve(provider,job,cfg,profile,rows,[],job["attempted_fields"])
+                    except Retry:
+                        raise
+                    except Gap as exc:
+                        errors.append(str(exc))
+                else:
+                    focus(job,cfg,provider,profile,rows,errors)
             doc=classify(profile,rows,cfg,judge,errors)
             doc.update(reassessed=True,followed_up="focus" in profile)
+            if "attempted_fields" in job:
+                doc.update(attempted_fields=job["attempted_fields"],planned_queries=job.get("planned_queries",[]))
         elif job["message"].startswith(("Focus","Verify")):
             with store.tx(job["workspace"],worker=True) as db:
                 retained=db.execute("select response from usage where run=%s and status='ok' order by id",
@@ -201,6 +229,13 @@ def run(provider,drain,first,only=None):
 
 def main():
     parser=argparse.ArgumentParser()
+    parser.add_argument("--balance",action="store_true")
+    parser.add_argument("--pilot",action="store_true")
+    parser.add_argument("--slot",type=int,choices=range(1,5))
+    parser.add_argument("--market",type=int,choices=range(1,31))
+    parser.add_argument("--verify",type=int,choices=range(1,46))
+    parser.add_argument("--workforce",type=int,choices=range(1,31))
+    parser.add_argument("--focus",type=int,choices=range(1,19))
     parser.add_argument("--run",type=UUID)
     parser.add_argument("--first-five",action="store_true")
     parser.add_argument("--drain",action="store_true",help="Stop when no jobs are ready")
@@ -215,6 +250,52 @@ def main():
             raise SystemExit("Research worker already running.")
         provider=Tavily(key,metered=True)
         try:
+            if args.verify:
+                from .verification import execute
+                if not args.run or args.balance or args.pilot or args.drain or args.slot or args.market or args.first_five or args.focus or args.workforce:
+                    raise SystemExit("Specify just one supervised batch.")
+                execute(provider,args.run,args.verify)
+                return
+            if args.balance:
+                with store.tx(worker=True) as db:
+                    active=db.execute("select to_regclass('research.verification') t").fetchone()["t"]
+                if active:
+                    from .verification import observe
+                    observe(provider)
+                    return
+            if args.workforce:
+                from .workforce_first import execute
+                if not args.run or args.balance or args.pilot or args.drain or args.slot or args.market or args.first_five or args.focus:
+                    raise SystemExit("Specify just one supervised workforce order.")
+                execute(provider,args.run,args.workforce)
+                return
+            if args.focus:
+                from .focus import execute
+                if not args.run or args.balance or args.pilot or args.drain or args.slot or args.market or args.first_five:
+                    raise SystemExit("Specify just one supervised enrichment order.")
+                execute(provider,args.run,args.focus)
+                return
+            if args.market:
+                from .market import execute
+                if not args.run or args.balance or args.pilot or args.drain or args.slot:
+                    raise SystemExit("Specify just one supervised discovery batch.")
+                execute(provider,args.run,args.market)
+                return
+            if args.slot:
+                from .validation import execute
+                if not args.run or args.balance or args.pilot or args.drain:
+                    raise SystemExit("Specify just one bound employer and run.")
+                execute(provider,args.run,args.slot)
+                return
+            if args.balance or args.pilot:
+                from .pilot import probe, supervise
+                if args.balance:
+                    probe(provider)
+                elif args.run:
+                    supervise(provider,args.run,step)
+                else:
+                    raise SystemExit("Specify one approved run.")
+                return
             with ThreadPoolExecutor(max_workers=2) as pool:
                 tasks=[pool.submit(run,provider,args.drain or args.first_five,5 if args.first_five else None,args.run) for _ in range(2)]
                 for task in tasks:

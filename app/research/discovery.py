@@ -31,6 +31,8 @@ def geography(text,cfg):
     distance=re.search(r"\b(\d{1,3}(?:[.,]\d+)?)\s*km\s+(?:von|from|außerhalb von)\s+"+city,text,re.I)
     if distance:
         return "nearby" if float(distance[1].replace(",","."))<=cfg.radius else "outside"
+    if getattr(cfg,"scope","core")=="municipalities" and any(re.search(r"\b"+re.escape(m)+r"\b",text,re.I) for m in cfg.municipalities):
+        return "approved"
     return "city" if re.search(city,text,re.I) else "unknown"
 
 
@@ -61,7 +63,7 @@ def candidates(rows,cfg):
             continue
         root=".".join(domain.split(".")[-2:])
         text=row["title"]+" • "+row["text"]
-        if geography(text,cfg)=="outside" or not any(norm(c) in norm(text) for c in cities(cfg.city)):
+        if geography(text,cfg)=="outside" or (geography(text,cfg)!="approved" and not any(norm(c) in norm(text) for c in cities(cfg.city))):
             continue
         names=legal_names(text,root)
         display=names[0] if names else root.split(".")[0].replace("-"," ").title()

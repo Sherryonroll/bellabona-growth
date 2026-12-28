@@ -1,5 +1,5 @@
 # Windows PowerShell 5.1. Pass the API credential through a private anonymous pipe.
-param([switch]$Drain,[switch]$FirstFive,[Guid]$Run)
+param([switch]$Drain,[switch]$FirstFive,[Guid]$Run,[switch]$Pilot,[switch]$Balance,[ValidateRange(1,4)][int]$Slot,[ValidateRange(1,30)][int]$Market,[ValidateRange(1,18)][int]$Focus,[ValidateRange(1,30)][int]$Workforce,[ValidateRange(1,45)][int]$Verify)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $root = Split-Path $PSScriptRoot
@@ -10,7 +10,14 @@ try {
     $info.WorkingDirectory = $root
     $info.FileName = Join-Path $root '.venv\Scripts\python.exe'
     $info.Arguments = '-B -m app.research.worker'
+    if ($Balance) { $info.Arguments += ' --balance' }
+    if ($Pilot) { $info.Arguments += ' --pilot' }
     if ($Run) { $info.Arguments += " --run $Run" }
+    if ($Slot) { $info.Arguments += " --slot $Slot" }
+    if ($Market) { $info.Arguments += " --market $Market" }
+    if ($Verify) { $info.Arguments += " --verify $Verify" }
+    if ($Workforce) { $info.Arguments += " --workforce $Workforce" }
+    if ($Focus) { $info.Arguments += " --focus $Focus" }
     if ($Drain) { $info.Arguments += ' --drain' }
     if ($FirstFive) { $info.Arguments += ' --first-five --drain' }
     $info.UseShellExecute = $false

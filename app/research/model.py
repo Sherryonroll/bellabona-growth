@@ -128,8 +128,29 @@ def generate(data,claim):
     try:
         with httpx.Client(trust_env=False,timeout=httpx.Timeout(40,connect=2)) as c:
             r=c.post("http://127.0.0.1:11434/api/chat",json=data).raise_for_status().json()
+        if claim.get("commercial_block"):
+            if r["done_reason"]!="stop" or r["message"].get("tool_calls"):
+                return dict(status="incomplete",invoked=True)
+            try:
+                raw=json.loads(r["message"]["content"])
+                return dict(status="ok",claims=raw["claims"],invoked=True,tokens=r.get("prompt_eval_count"))
+            except (TypeError,ValueError,KeyError):
+                return dict(status="invalid",invoked=True)
         if r["done_reason"]!="stop" or r["message"].get("tool_calls"):
             raise ValueError
+        if claim.get("diagnostic"):
+            from .diagnostic import Finding
+            value=Finding.model_validate_json(r["message"]["content"])
+            return dict(status="ok",proposal=value.model_dump(),load_ms=r["load_duration"]/1e6,
+                        tokens=r["prompt_eval_count"],ms=round(1000*(time.monotonic()-start)))
+        if claim.get("offline_comparison"):
+            from .comparison import Judgment
+            value=Judgment.model_validate_json(r["message"]["content"])
+            return dict(status="ok",proposal=value.model_dump(),ms=round(1000*(time.monotonic()-start)))
+        if claim.get("advice"):
+            from .advisor import Advice
+            value=Advice.model_validate_json(r["message"]["content"])
+            return dict(status="ok",proposal=value.model_dump(),ms=round(1000*(time.monotonic()-start)))
         if claim.get("subject_assessment"):
             value=Relationship.model_validate_json(r["message"]["content"])
             return dict(status="ok",proposal=value.model_dump(),ms=round(1000*(time.monotonic()-start)))
@@ -140,5 +161,7 @@ def generate(data,claim):
         reading=Reading.model_validate_json(r["message"]["content"])
         status="supported" if agrees(claim,reading) else "review"
     except (httpx.HTTPError,ValueError,TypeError,KeyError):
+        if claim.get("commercial_block"):
+            return dict(status="unavailable",invoked=True)
         status="unavailable"
     return {"status":status,"ref":claim.get("ref"),"reading":reading.interpretation if status!="unavailable" else None,"ms":round((time.monotonic()-start)*1000)}

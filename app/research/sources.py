@@ -12,7 +12,7 @@ PATH=re.compile(r"https://[A-Za-z0-9.-]+(?:/[\w./~%-]*)?")
 NOISE=re.compile(r"(?i)/referenz|/case-stud|/projekte?/|/kunden/|/portfolio/|/privacy|/datenschutz|/agbs?\b|/tag/|/ratgeber|/glossar|/fachwoerter|/find-translation|/whitepaper|/wp-content/uploads/20(?:1\d|2[0-3])/|/5-tipps|/blog/(?!.*(?:umzug-|standort|karriere|team|unternehmen|office|eröffnung))|/(?:en|de)/(?:p|c)/|/leistungen/|/loesungen/|/wettbewerb|/company/|/berufsfelder/|/professional-fields/")
 STAFF=r"\d[\d.,]*\s+(?:mitarbeit\w*|beschäftigte\w*|menschen|kolleg\w*|employees|people|personen)|belegschaft"
 EVENT=r"umzug|umgezogen|eröffnet|neue.{0,12}büro|verlegt|expan|relocat|opening|opened|neue arbeitsplätze|zieht um|mietet"
-ROLES=r"personalleit|people and culture|HR director|head of people|standortleit|büroleit|workplace manager|office manager|personalreferent|leitung personal|facility manage|einkaufsleit|HR business partner|talent acquisition|geschäftsführ|managing director"
+ROLES=r"personalleit|people (?:and|&) culture|employee experience|HR (?:director|manager)|procurement|head of people|standortleit|büroleit|workplace manager|office manager|personalreferent|leitung personal|facility manage|einkaufsleit|HR business partner|talent acquisition|geschäftsführ|managing director"
 MEALS=r"kantine|betriebsrestaurant|mitarbeiterrestaurant|essenszuschuss|essensgutschein|canteen|betriebskasino|lunch subsidy|meal voucher"
 
 
@@ -58,6 +58,8 @@ def assess(row,profile,cfg):
     except (ValueError,TypeError):
         pass
     kind="generic"
+    if cfg.commercial and re.search(r"(?i)umwelterkl(?:ä|ae)rung|nachhaltigkeitsbericht|sustainability.report",path+" "+row["title"]):
+        kind="report"
     for label,pat in (("job",r"/jobs?(?:/|$| )|stellenangebot|vacanc|/offenestellen"),
             ("benefits",r"benefits|zusatzleistung"),("office",r"standort|location|branches|offices|niederlassung"),
             ("identity",r"impressum|imprint|/team|/about|/management|/kontakt|/leadership|/unternehmen"),

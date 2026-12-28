@@ -4,12 +4,12 @@ from typing import Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import Field
 
 from ..campaign import Strict
 from ..core import Problem
-from . import store
+from . import store, review_queue, founder
 from .evidence import REQUIRED
 
 research=APIRouter(prefix="/api/v1/research")
@@ -110,7 +110,7 @@ def summary(profile,doc,reviews,cfg):
                 hints=hints,missing=missing,flags=flags,qualified=False,lower=local.get("lower"),upper=local.get("upper"))
 
 
-def read(ws,campaign,selected=None,brief=False):
+def read(ws,campaign,selected=None,brief=False,weights=None):
     with store.tx(ws) as db:
         history=db.execute("""select id,config,created,state,revision from runs where config->>'city'=%s
             and config->>'persona'=%s order by created desc limit 25""",(campaign.city,campaign.persona)).fetchall()
@@ -120,6 +120,29 @@ def read(ws,campaign,selected=None,brief=False):
         if current:
             run=current["id"]
             if not brief:
+                if db.execute("select to_regclass('research.pilot_totals') t").fetchone()["t"]:
+                    data["pilot"]=db.execute("select * from pilot_totals").fetchone()
+                if db.execute("select to_regclass('research.validation_totals') t").fetchone()["t"]:
+                    totals=db.execute("select reserved,ceiling,closed,measured from validation_totals where run=%s",(run,)).fetchone()
+                    if totals:
+                        data["pilot"]=totals
+                if db.execute("select to_regclass('research.market_totals') t").fetchone()["t"]:
+                    totals=db.execute("select reserved,ceiling,closed,measured from market_totals where run=%s",(run,)).fetchone()
+                    if totals:
+                        data.update(market=True,pilot=totals)
+                if db.execute("select to_regclass('research.focus_totals') t").fetchone()["t"]:
+                    totals=db.execute("select reserved,ceiling,closed,measured from focus_totals where run=%s",(run,)).fetchone()
+                    if totals:
+                        data.update(focus=True,pilot=totals)
+                if db.execute("select to_regclass('research.workforce_totals') t").fetchone()["t"]:
+                    totals=db.execute("select * from workforce_totals where run=%s",(run,)).fetchone()
+                    if totals:
+                        data.update(register=totals.pop("assessment"),pilot=totals)
+                if db.execute("select to_regclass('research.verification_totals') t").fetchone()["t"]:
+                    totals=db.execute("select * from verification_totals where run=%s",(run,)).fetchone()
+                    if totals:
+                        data.update(register=totals.pop("assessment"),pilot=totals,verification=True)
+                data["assessment"]=review_queue.view(db,run)
                 data["screening"]=db.execute("select screening from runs where id=%s",(run,)).fetchone()["screening"]
             rows=db.execute("""select c.profile,coalesce(j.state,'discovered') state,j.message,s.id,s.document from companies c
               left join jobs j on j.run=c.run and j.unit=c.identity left join lateral
@@ -136,16 +159,80 @@ def read(ws,campaign,selected=None,brief=False):
                            **summary(profile,doc,notes,current["config"]))
                 if not brief:
                     row.update(document=doc,reviews=notes,seeds=profile.get("origins",[])+profile["seeds"][:2],
-                               domain_basis=profile.get("domain_basis"))
+                               parent=profile.get("parent"),domain_basis=profile.get("domain_basis"),ambiguous=bool(profile.get("ambiguous")
+                               or profile.get("indicators",{}).get("entity_review")),seen_before=profile.get("previously_seen"))
             data["rows"]=rows
-        return data
+    if current and not brief:
+        from .ranking import rank
+        from .prospect import operations_for
+        rank(data,weights=weights,operations=operations_for(store.PRIVATE,ws,run))
+        if data.get("assessment"):
+            import hashlib
+            ranking=data["ranking"]
+            portfolio=founder.load(store.PRIVATE,ws,run,data["assessment"])
+            if portfolio:
+                data["portfolio"]=portfolio
+            token=ranking["revision"]+str(data["assessment"]["edition"])+(portfolio or {}).get("revision","")
+            ranking["revision"]=hashlib.sha256(token.encode()).hexdigest()[:20]
+        if data.get("register"):
+            import hashlib, json
+            ranking=data["ranking"]
+            ranking["revision"]=hashlib.sha256(json.dumps([ranking["revision"],data["register"]],
+                sort_keys=True).encode()).hexdigest()[:20]
+    return data
+
+
+def scoring(value):
+    from .ranking import POINTS
+    if value is None:
+        return None
+    parts=value.split(",")
+    if len(parts)!=6 or not all(p.isascii() and p.isdigit() and len(p)<=3 for p in parts) or sum(map(int,parts))!=100:
+        raise Problem(422,"weights","Enter six whole-number weights totalling 100.")
+    return dict(zip(POINTS,map(int,parts)))
+
+
+@research.get("/{run}/export/{kind}")
+async def download(request:Request,run:UUID,kind:Literal["all","eligible","ready","top","dictionary","inventory","prospects","assessment","founder","handover"],revision:str,ranking:str,weights:str|None=None):
+    from .exports import export
+    s=request.state.session
+    s.verify(revision)
+    data=await query(read,s.workspace,s.campaign,run,False,scoring(weights))
+    if not data["run"] or data["ranking"]["revision"]!=ranking:
+        raise Problem(409,"stale","Refresh the selected run before exporting.")
+    if kind in ("founder","handover"):
+        if not data.get("portfolio"):
+            raise Problem(409,"edition","Refresh the reviewed shortlist before exporting.")
+        fn = founder.csv_bytes if kind=="founder" else founder.json_bytes
+        content=await query(fn,data["portfolio"]["rows"])
+    elif kind=="assessment":
+        from .assessment import export as export_assessment
+        if not data.get("assessment") or not data["assessment"]["edition"]:
+            raise Problem(409,"edition","Load retained evidence first.")
+        content=await query(export_assessment,data["assessment"]["records"])
+    elif kind=="prospects":
+        from .register import export as register_csv
+        if not data.get("register"):
+            raise Problem(409,"register","Select the supervised comparison.")
+        content=await query(register_csv,data["register"])
+    elif kind=="inventory":
+        from .inventory import export as inventory_csv
+        if not data.get("market"):
+            raise Problem(409,"market","Select a discovery inventory.")
+        content=await query(inventory_csv,data["screening"])
+    else:
+        content=await query(export,data,kind)
+    s.verify(revision)
+    extension="json" if kind=="handover" else "csv"
+    return Response(content,media_type="application/json" if kind=="handover" else "text/csv",headers={"Cache-Control":"private, no-store",
+        "Content-Disposition":f'attachment; filename="research-{run}-{kind}.{extension}"'})
 
 
 @research.get("")
-async def list_runs(request:Request, run:UUID|None=None,brief:bool=False):
+async def list_runs(request:Request, run:UUID|None=None,brief:bool=False,weights:str|None=None):
     session=request.state.session
     campaign=session.campaign
-    data=await query(read,session.workspace,campaign,run,brief)
+    data=await query(read,session.workspace,campaign,run,brief,scoring(weights))
     if session.campaign.revision!=campaign.revision:
         return {"revision":campaign.revision,"rows":[],"run":None,"history":[]}
     return data
@@ -197,6 +284,14 @@ def save(ws,run,body):
             and run=%s and snapshot=%s and field=%s and decision=%s and note=%s""",
             (UUID(body.request),run,body.snapshot,body.ref,body.decision,body.note)).fetchone():
             raise Problem(409,"replay","Review request changed. Reopen this record.")
+
+
+@research.post("/{run}/assessment")
+async def decide(request:Request,run:UUID,body:review_queue.Decision):
+    s=request.state.session
+    s.verify(body.revision)
+    await query(checked,s.workspace,s.campaign,run)
+    return {"edition":await query(review_queue.apply,s.workspace,run,body)}
 
 
 @research.post("/{run}/review")

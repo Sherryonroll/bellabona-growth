@@ -1,6 +1,8 @@
-# Private Lead Intelligence · S3
+# Private Lead Intelligence · S3 and S4
 
-Run only on this Windows workstation. This is a private research tool. It has no outreach, calendar, publishing, CRM write, lead scoring or CSV route. Every research result contributes zero genuine interest. Real names, results, credential files, private links and screenshots stay outside Git.
+Run only on this Windows workstation. S4 adds commercial priorities and private CSVs. It has no outreach, calendar, publishing or CRM write. Every research result contributes zero genuine interest. Real names, results, credentials, private links and screenshots stay outside Git.
+
+**Current override** — See [S4 commercial operations](commercial.md). The S3 setup and allowance notes below describe earlier checkpoints. The S3 allowance is exhausted and both S4 allocations are closed. Use only the private application for review. Do not start a worker.
 
 ## Start and stop
 

@@ -50,7 +50,14 @@ def retained(job,profile):
         data=db.execute("""select u.response from usage u join runs r on r.id=u.run where
           r.workspace=%s and r.config=%s and r.id in (%s,%s) and u.status='ok' order by u.id""",
           (job["workspace"],store.Jsonb(job["config"]),UUID(profile["parent"]),job["run"])).fetchall()
-    return profile.get("origins",[])+[r for t in data for r in t["response"] if ".".join(destination(r["url"]).split(".")[-2:])==profile["id"]]
+    origins=profile.get("origins",[])
+    urls={r["url"] for r in origins}
+    titles={r["url"]:r["title"] for r in profile["seeds"]+origins}
+    rows=[r for t in data for r in t["response"] if ".".join(destination(r["url"]).split(".")[-2:])==profile["id"]
+          or (job["config"].get("commercial") and r["source"]=="extract" and r["url"] in urls)]
+    if job["config"].get("commercial"):
+        rows=[dict(r,title=titles.get(r["url"],r["title"])) if r["source"]=="extract" else r for r in rows]
+    return origins+rows
 
 
 PATTERNS={
@@ -136,7 +143,7 @@ def focus(job,cfg,provider,profile,rows,errors):
 def schedule(ws,child,plan,*,passages=False):
     """One explicit, bounded second pass per company. Never alter parent rows."""
     with store.tx(ws,worker=True) as db:
-        run=db.execute("select state from runs where workspace=%s and id=%s for update",(ws,child)).fetchone()
+        run=db.execute("select state,config from runs where workspace=%s and id=%s for update",(ws,child)).fetchone()
         if not run or run["state"] not in ("review","partial","completed"):
             raise ValueError("Wait for cached processing")
         for domain,fields in plan.items():
@@ -147,7 +154,9 @@ def schedule(ws,child,plan,*,passages=False):
                     raise ValueError("Invalid source plan")
                 key="passages"
             else:
-                if len(fields)>3 or not set(fields)<=PATTERNS.keys():
+                from .planning import TOPICS
+                valid=TOPICS if run["config"].get("commercial") else PATTERNS
+                if not fields or len(fields)>3 or len(set(fields))!=len(fields) or not set(fields)<=valid.keys():
                     raise ValueError("Invalid field plan")
                 key="focus"
             changed=db.execute("""update companies set profile=profile || %s where run=%s and identity=%s

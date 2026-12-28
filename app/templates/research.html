@@ -22,15 +22,27 @@
 <datalist id="cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
 <label>Buyer<select name="persona">{% for p in personas %}<option {{ 'selected' if p==campaign.persona }}>{{ p }}</option>{% endfor %}</select></label>
 <label>Radius (km)<input type="number" name="radius" min="1" max="100" required value="25"></label>
-<label>Min. staff<input type="number" name="minimum" min="1" max="100000" required value="50"></label>
-<label>Companies<input type="number" name="target" min="1" max="15" required value="10"></label>
+<label>Min. staff<input type="number" name="minimum" min="50" max="100000" required value="50"></label>
+<label>Companies<input type="number" name="target" min="1" max="60" required value="10"></label>
 <button id="discover">{{ icon('search',17) }}Discover companies</button></div>
 <details><summary>Sources and freshness</summary><div class="more">
+<label>Research area<select name="scope"><option value="core">Core city</option><option value="municipalities">Approved towns</option><option value="radius">Verified distance</option></select></label>
+<label>Approved towns<input name="municipalities" placeholder="Comma separated"></label>
 <label>Languages<select name="locale"><option value="de+en">German &amp; English</option><option value="de">German</option><option value="en">English</option></select></label>
 <label>Vacancy age (days)<input name="hiring_days" type="number" min="1" max="180" required value="60"></label>
 <label>Office change age (days)<input name="move_days" type="number" min="1" max="730" required value="365"></label>
 <label>Domain delay (seconds)<input name="domain_delay" type="number" min="1" max="60" required value="2"></label>
-</div></details></form>
+</div></details>
+<details><summary>Prospect weights · P1 · new runs</summary><div class="more">
+{% for name,label,value in [('workforce','Local staff',25),('workplace','Workplace',15),('lunch','Lunch opportunity',20),('support','Benefits',10),('timing','Timing',10),('buyer','Buyer',10),('geography','Clustering',10)] %}
+<label>{{ label }}<input type="number" name="public_{{ name }}" min="0" max="100" required value="{{ value }}"></label>
+{% endfor %}</div><p>Public evidence only. A radius requires a measured distance. Neither scope nor clustering confirms delivery.</p></details>
+<details><summary>Scoring weights · 100 points</summary><div class="more">
+{% for name,label,value in [('need','Lunch need',25),('demand','Recurring demand',25),('support','Employer support',15),('timing','Timing',15),('buyer','Buyer identification',10),('overlap','Delivery overlap',10)] %}
+<label>{{ label }}<input type="number" name="weight_{{ name }}" min="0" max="100" required value="{{ value }}"></label>
+{% endfor %}</div><button id="rescore" type="button" class="secondary">Recalculate saved ranking</button>
+<span id="weightStatus" role="status"></span></details>
+<p id="preview"></p></form>
 <p id="error" role="alert" hidden></p>
 <section class="tracker" aria-label="Progress">
 <div class="tools"><strong id="stage" role="status">Loading research…</strong>
@@ -38,11 +50,19 @@
 <button class="secondary" id="pause" hidden>Pause</button><button class="secondary" id="cancel" hidden>Cancel run</button>
 <button class="secondary" id="refresh">Refresh</button></div>
 <div id="metrics"></div><p id="cost"></p><p id="problem"></p><details id="screening" hidden><summary></summary><div></div></details></section>
-<section class="directory"><div class="tools"><h2>Companies</h2>
+<section id="founder" class="directory" hidden></section>
+<section id="evidenceReview" class="directory" hidden></section>
+<section id="opportunities" hidden>
+<div class="focus-list"><h2>Commercial shortlist</h2><p id="progress"></p><div id="shortlist"></div></div>
+<div class="areas"><h2>Workplace clusters</h2><p>Postal and business park groupings. Delivery coverage is unverified.</p><div id="clusters"></div></div>
+</section>
+<section class="directory"><div class="tools"><h2>Research queue</h2>
 <input type="search" id="find" aria-label="Search companies" placeholder="Search companies…" autocomplete="off">
 <select id="filter" aria-label="Filter companies"><option value="all">All companies</option><option value="review">Needs review</option><option value="buyer">Buyer candidate</option><option value="professional">Verified professional</option><option value="employer_lunch">Employer meal benefit</option><option value="address">Location verified</option><option value="local">Local workforce</option><option value="signal">Buying signals</option></select>
-<select id="sort" aria-label="Sort companies"><option value="name">Name A–Z</option><option value="size">Local staff, highest first</option><option value="gaps">Fewest gaps</option></select></div>
-<div class="grid"><table><thead><tr>{% for h in ['Company / Industry','Location','Local staff','Lunch','Signals','Buyer','Evidence','Status'] %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody id="rows"></tbody></table></div>
+<select id="sort" aria-label="Sort companies"><option value="priority">Research priority</option><option value="public">Prospect attractiveness</option><option value="score">Commercial fit</option><option value="name">Name A–Z</option><option value="size">Local staff, highest first</option><option value="gaps">Fewest gaps</option></select></div>
+<div class="tools refinements"><details><summary>Evidence filters</summary><div class="more" id="facets"></div></details>
+<details id="downloads" hidden><summary>Private CSV exports</summary><div id="exports"></div></details></div>
+<div class="grid"><table><thead><tr>{% for h in ['Company / Priority','Location','Workforce','Lunch','Signals','Buyer','Fit','Evidence'] %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody id="rows"></tbody></table></div>
 <p id="empty">Loading…</p>
 <div class="tools foot"><span id="page"></span><button class="secondary" id="prev">Previous</button><button class="secondary" id="next">Next</button></div>
 </section>

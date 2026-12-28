@@ -1,6 +1,78 @@
 # Sprint progress
 
-**Current status · 28 December 2026** — S0 through S2a finalized. Build 4 is complete and [publicly deployed](https://bellabona-lunch-planner.pages.dev/). Build 1 S3 awaits review. S4 has not started. See [handover](HANDOVER.md) for the restart checklist.
+**Current status · 28 December 2026** — S0 through S3 finalized. Build 4 is [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S4 remains open at [final commercial output review](build1-demo.md). See [handover](HANDOVER.md) for the restart checklist.
+
+## FIX S4 FINAL · Founder review and Build 2 handover
+
+- Retained-only audit of all 159 labels. Supported workplaces rose from 18 to 28, estimates from four to eight, public roles from eight to 15 and provisional customers from three to four. One site reported a staff canteen. Zero complete, assessment-ready or qualified. The 50-company requirement remains unmet.
+- Private seven-sheet workbook, scoped founder dashboard, ranked CSV, draft-only JSON and separate holds. Ten priorities include two draft candidates. Eight need further work. Saved recruitment and move examples earn zero current points. Synthetic tests isolate the two detectors and timing cap.
+- Closed ledger verified offline through the separately recorded Checkpoint A extension. 285 reservations, 250 reported credits, 711 conservative remaining and a 708 floor. No new requests. A missing, altered or unauthorized ticket fails reconciliation.
+- 380 Python and seven Node tests passed. Four disposable local database suites, authenticated browser checks, scoped CSV and JSON comparisons, saved workbook verification and synthetic review screenshots passed. No fresh search, hosted inference, outreach, deployment or staging in Git. [Demo and operator steps](build1-demo.md). Await FINALIZE S4.
+
+## FIX S4 · Final extraction and assessment alignment review
+
+- Shared commercial extraction and offline verification, independent evidence checks, bounded local model calls, append-only review decisions and a separate assessment export. Retained all historical results and the P1 scale.
+- On known evidence the new path automatically accepted eight of nine documented professionals, five of seven workplace addresses and the recurring meal frequency. The earlier assisted evidence covers all three groups. Both installed models made 18 successful requests each. Neither contributed a validated fact. No fresh holdout or unattended performance claim.
+- The combined 159-key research inventory includes 18 supported workplaces, four limited estimates and three provisional prospects. No complete records, assessment-ready exports or genuine qualified leads. The 50-company requirement remains open.
+- Passed 364 Python and seven intake tests, four isolated database suites, authenticated browser and layout checks. No new spend or live research. Preserved 100 original snapshots, 281 reservations, 247 reported credits and 715 conservative remaining. Await a decision on evidence acquisition. No Git finalization or next sprint.
+
+## CONTINUE S4 · Workforce verification and prospect conversion
+
+- Closed the separate supervised allocation after 38 reservations and 34 response credits. Six direct requests including policy checks. Nine successful balance observations including reconciliation. No pending jobs.
+- Preserved 13 undated directory labels and investigated ten employers. Seven workplaces supported, nine full-page professional names, two new provisional opportunities, no independently corroborated local counts or formal exports. Discovery and enrichment still require supervision.
+- Added bounded balance reuse and cooldown, A–J workforce scope and a private reviewed comparison. 351 Python and seven intake tests passed. Serial staging database checks, authenticated dashboard and isolated synthetic browser suites passed. No public release, Git finalization, new model or outreach. Await review.
+
+## FIX S4 · Public attractiveness and workforce-first review
+
+- Added P1 public attractiveness, independent lifecycle counts and research priority, evidence-linked questions, geographic scopes and private comparison export. Retained strict eligibility and named professional requirements. S4.2 can reach 100 only with separate operational confirmation under default weights.
+- Retained 150 keys, 11 supported local workplaces, 68 candidate flags, ten public research priorities and one provisional potential based on historical evidence. Two relevant professionals. No formal completion, export readiness or genuine qualification. Positive scoring among the original 26 moved from one formal score to 14 public scores.
+- The separate trial used 12 reservations and reported 11 credits. A 429 on the mandatory usage check stopped the next dispatch. Closed with 243 cumulative tickets, 213 reported, 753 conservative remaining, 100 original snapshots intact and no active jobs. Thirteen new undated site indications include one closure warning. No supported current estimate or new potential was claimed.
+- 345 Python and seven intake tests passed. Local staged PostgreSQL, authenticated synthetic and private history checks, responsive browser regressions and isolation checks passed. Private evidence and screenshots remain ignored. Await review. No deployment, outreach or S5.
+
+## Earlier S4 · Controlled commercial enrichment
+
+- Verified and archived the 48-file baseline. All 94 previous snapshot hashes, 216 reservation records and 187 screening decisions matched. Six new private profiles. Totals now 100 snapshots and 231 tickets. No queued or running jobs.
+- Closed the separate allocation at 15 of 18 after an account check rate limit prevented two full-page batches. Fourteen reported credits, 202 cumulative. Final free-plan check reported zero paid usage. Conservative balance 765. Previous gates closed. Six separately counted direct attempts included three policy checks. Three HTML pages retained. No credential sharing or automatic redirects.
+- Identified six corporate websites, four backed by extracts. Two operating workplaces, one undated below-threshold site observation and one relevant global HR professional. No verified current site minimum, local buyer authority, confirmed lunch gap, export-ready company or qualification.
+- Preserved first automatic outputs. Corrected joined address tokens, false professional labels and campaign-city substitution in exports. A 31-entry audit found two wrong attributions and nine near-term research candidates. Deferring unsupported membership mentions leaves 44 of 99 provisional B entries on replay only.
+- Passed 327 Python and seven Node tests, isolated PostgreSQL regressions, synthetic allocation contention (one of eight) and both responsive browser suites. Site evidence drawers, six searches, protected CSV and prior history passed. Earlier membership test now checks city retention and deferral. No production changes, stage, commit, push or outreach. Await decision.
+
+## Earlier CONTINUE S4 · Broad commercial discovery
+
+- Verified and preserved the 44-file input and prior evidence. Closed the dedicated gate after 17 searches and three multi-page requests. No retries. 20 measured credits. The ledger now has 216 reservations and 188 reported credits, conservative balance 780. No paid usage reported. All 94 historical snapshots and 196 earlier reservation hashes matched. No jobs active or queued.
+- Preserved the automatic passes before repairs. Added supervised source-bound screening to the existing research view and private CSV. 135 distinct city associations, 99 new under conservative matching, 16 new size clues and zero verified new local counts. Seven stronger candidates had prior matches. No new export-ready or qualified companies. A single association page supplied 55 new entries. Review labor, directory staleness and conversion remain unmeasured.
+- The frozen new sample recovered nine of 13 names exactly. Missed both size bands and over-promoted three negative examples. Canteen evidence now holds additional spending in the absence of an identified gap. Fit weights unchanged.
+- Passed 318 Python and seven Node tests, isolated database and allocation races, authenticated inventory download, evidence drawer, history and three browser widths. Initial browser run failed on staging state and a history timing assumption. Restored synthetic fixtures and waited for the selected run before pagination. Both browser suites passed on rerun.
+- No installation, model change, contact, deployment, staging, commit or push. No further spending approved. Await decision on supervised site verification.
+
+## Earlier FIX S4 · Commercial interpretation and model comparison
+
+- Archived and verified the 41-path review. Replayed 126 earlier document versions across 20 employers and the four controlled cycles separately. Preserved all 94 snapshots and 196 tickets. No new usage. Both S4 gates closed. No active jobs.
+- Improved operating-entity attribution, report edition series, employee and FTE distinctions, benefits, meal scope and departmental roles. Recovered supported fields on 19 of 43 known assisted entries. One score changed through existing benefit rules. Zero ready records. No current signals or authority established.
+- Compared both installed local model sizes on the unchanged 18 known examples plus four synthetic negative controls. Neither added validated facts. Rules are calibrated to known cases. No independent generalization measurement. Default unchanged.
+- 310 Python and seven Node tests passed. Synthetic PostgreSQL and browser isolation, responsive layouts, CSV and authenticated history passed. Historical data unchanged. No staging, commit, push or release. Await decision.
+
+## S4 · Controlled commercial validation awaiting decision
+
+- Verified the 38-file checkpoint, empty index, private main base, closed allocations, operator scope and historical checksums. Added a single-use allocation and grouped employer queries. Original caps and scoring unchanged.
+- Four known employers, 28 searches, eight batches, 36 reservations, 33 reported. All 36 digests matched. 26 retained pages. All gates closed, no active jobs, 196 cumulative reservations, 168 reported, conservative balance 800.
+- Three workplace addresses supported, one relevant departmental lead recovered in assisted review, zero confirmed buying authority or eligible prospects. Four new immutable assessments. Flagged parent attribution and extraction misses. One-pass local comparison added no validated facts.
+- 277 Python and seven Node tests passed. Synthetic PostgreSQL races, isolation, private browser layouts and history verified. Corrected the project cost label after reproducing the display error. No staging, commit, push or deployment. Await decision.
+
+## FIX S4 · Employer-specific research review
+
+- Archived the previous 33 reviewed files and all prior pilot artifacts. Confirmed all ten S4 searches by request digest. The pilot used six market searches, four imprint lookups and four extraction batches. No individual employer received a targeted commercial search.
+- Added a bilingual eight-category planner, research queue, evidence scope and unit indicators, separate priority and fit, and a local comparison harness. Dry runs require no provider. See [operating guide](commercial.md).
+- Replayed 126 document versions across 20 employers separately from saved assessments. Seven unique single workplaces and two historical site observations. No validated new buyer, current positive timing signal, eligible or qualified employer. The model added no validated fact.
+- 270 Python checks and seven Node tests passed. Staging races, lease recovery, scope, authenticated history, UI layouts and planner preview checked. No chargeable activity. Keep worker off pending review. The 36-reservation experiment is a proposal only. No commit, release or subsequent sprint.
+
+## S4 · Commercial pilot review
+
+- Verified S3 on private main at `e06ad4b25182bfe7e5cc994b09116d117bb77b66`. Preserved the original 146 tickets and 82 snapshots.
+- Added site workforce classifications, evidence and eligibility checks, dated scoring, postal groupings, research priorities, private scoped CSVs and a separate run-bound reservation limit. Weights can be previewed offline.
+- Stopped at 14 additional reservations, 12 reported. Four assessed companies, one unambiguous single site, no eligible company or active verified signal. One historical count recovered offline. No real interest or outreach.
+- Tested synthetic PostgreSQL races, recovery, isolation, two cities, scoring, CSV defenses, authenticated browser flows and desktop through phone layouts. See the private pilot review for actual sources and metrics.
+- The gate is closed. Separate approval is required for more research. The complete campaign, eligible top ten and live cross-city validation remain open. No staging, commit, push or release.
 
 Use Git history and the private remote SHA to confirm finalization. Earlier entries preserve review-time findings. The release record below supersedes pending S2 and S2a statuses.
 

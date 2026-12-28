@@ -1,5 +1,7 @@
 import './rail.js'
+import {evidenceReview} from './evidence-review.js'
 import {paintCity} from './city.js'
+import {overview, matches, preview, publicBreakdown, breakdown, researchOrder, researchPlan} from './ranking.js'
 
 const el = id => document.getElementById(id)
 const node = (tag, text) => {
@@ -15,7 +17,9 @@ const date = value => new Date(value).toLocaleString('de-DE',{timeZone:'Europe/B
 const countText = (n,one,many=one+'s')=>n+' '+(n===1?one:many)
 let revision = el('main').dataset.revision, page = 0, data, epoch = 0, busy = false
 let requestId = crypto.randomUUID(), selected = ''
+let weighting=''
 paintCity(city.value)
+preview(form)
 
 async function api(path, body, method='POST') {
   const res = await fetch('/api/v1/'+path,{method:body?method:'GET',signal:AbortSignal.timeout(9000),
@@ -31,13 +35,28 @@ function error(e) {
 async function load(id=selected) {
   const ticket = ++epoch
   try {
-    const next = await api('research'+(id?'?run='+encodeURIComponent(id):''))
+    const params=new URLSearchParams()
+    if(id) params.set('run',id)
+    if(weighting) params.set('weights',weighting)
+    const next = await api('research?'+params)
     if (ticket!==epoch) return
     if (next.revision!==revision) throw new Error('Campaign changed in another tab. Reload the page.')
     if(next.run && next.run.id!==data?.run?.id){
       for(const field of ['radius','target','minimum','locale','hiring_days','move_days','domain_delay']){
         form.elements[field].value=next.run.config[field]
       }
+      for (const [k,v] of Object.entries(next.ranking.weights)) form.elements['weight_'+k].value=v
+      form.elements.scope.value=next.run.config.scope||'core'
+      form.elements.municipalities.value=(next.run.config.municipalities||[]).join(', ')
+      for(const field of form.querySelectorAll('[name^=public_]')) field.value=next.run.config.prospect_weights?.[field.name.slice(7)]??field.defaultValue
+      preview(form)
+    }
+    if(next.register?.length){
+      next.rows=next.register.map((r,index)=>({...r,values:{industry:r.industry},hints:{},flags:[],document:{errors:[],pages:[]},
+        commercial:{name:r.name,prospect:r.prospect,industry:r.industry,staff:{confidence:r.prospect.basis},
+          confidence:r.prospect.confidence,missing:r.missing,tier:r.old_tier,lunch:r.lunch,buyer:{person:r.buyer,value:r.buyer},
+          site:r.prospect.stages.verified_local,signals:{},address:{value:r.workplace},branches:[],rank:index+1,
+          score:r.previous,completeness:r.completeness}}))
     }
     data=next
     selected=data.run?.id || ''
@@ -63,6 +82,13 @@ async function change() {
     selected=''
     page=0
     data=null
+    weighting=''
+    el('weightStatus').textContent=''
+    portfolio(null)
+    evidenceReview(null)
+    overview({},revision)
+    el('screening').hidden=true
+    el('cost').textContent=''
     el('rows').replaceChildren()
     el('metrics').replaceChildren()
     el('history').replaceChildren()
@@ -72,41 +98,97 @@ async function change() {
   }
 }
 city.onchange=persona.onchange=()=>action(async()=>{ await change(); await load() })
-form.oninput=()=>{requestId=crypto.randomUUID()}
+form.oninput=()=>{requestId=crypto.randomUUID();preview(form)}
+el('rescore').onclick=()=>{
+  const weights=[...form.querySelectorAll('[name^=weight_]')].map(i=>i.valueAsNumber)
+  if(!data?.run || weights.some(v=>!Number.isInteger(v)||v<0)||weights.reduce((a,b)=>a+b,0)!==100){
+    el('weightStatus').textContent='Select a saved run and enter whole weights totalling 100.'
+    return
+  }
+  weighting=weights.join(',')
+  action(async()=>{page=0;await load()})
+}
 form.onsubmit=e=>{
   e.preventDefault()
   const values=Object.fromEntries(new FormData(form))
   for (const input of form.querySelectorAll('input[type=number]')) values[input.name]=input.valueAsNumber
+  values.commercial=true
+  values.municipalities=values.municipalities.split(',').map(s=>s.trim()).filter(Boolean)
+  values.prospect_weights={}
+  for(const key of Object.keys(values).filter(k=>k.startsWith('public_'))){
+    values.prospect_weights[key.slice(7)]=values[key]
+    delete values[key]
+  }
+  if(Object.values(values.prospect_weights).reduce((a,b)=>a+b,0)!==100) return error(new Error('Prospect weights must total 100.'))
+  values.weights={}
+  for(const key of Object.keys(values).filter(k=>k.startsWith('weight_'))){
+    values.weights[key.slice(7)]=values[key]
+    delete values[key]
+  }
+  if(Object.values(values.weights).reduce((a,b)=>a+b,0)!==100) return error(new Error('Weights must total 100.'))
   action(async()=>{
     await change()
     const result=await api('research',{...values,city:city.value,revision,request:requestId})
+    weighting=''
     requestId=crypto.randomUUID()
     page=0
     await load(result.id)
   })
 }
 function attention(r){return r.missing.length || r.flags.length || r.document.errors.length}
+const grades={A:'Strong',B:'Promising',C:'Deferred',D:'Excluded'}
+const directoryFilter=[...el('filter').options]
 function render() {
   const {run,rows,budget,history}=data
-  el('history').replaceChildren(...history.map(h=>new Option(date(h.created)+' · '+countText(h.config.target,'company','companies'),h.id)))
+  el('weightStatus').textContent=weighting?'Preview only · Saved evidence unchanged':''
+  el('history').replaceChildren(...history.map(h=>new Option(date(h.created)+' · '+(data.register && h.id===run.id?'Prospect comparison':countText(h.config.target,'company','companies')),h.id)))
   el('history').value=selected
   el('history').hidden=!run
+  el('rescore').disabled=!!data.register
+  if(data.register) el('weightStatus').textContent='Frozen comparison · select a company run to recalculate commercial fit'
   const active=['queued','running','paused'].includes(run?.state)
   el('pause').hidden=el('cancel').hidden=!active
   el('pause').textContent=run?.state==='paused'?'Resume':'Pause'
   const state=({queued:'Waiting for worker',running:rows.length?'Checking company sources':'Discovering companies',
-    review:'Ready for review',partial:'Partial results',completed:'Research complete',paused:'Paused',failed:'Run failed',cancelled:'Cancelled'})[run?.state]
-  el('stage').textContent=(data.synthetic?'Synthetic · ':run?.config.preview?'Discovery preview · ':run?'Saved research · ':'')+(state||'Ready for discovery')
-  const metrics=[['Discovered',rows.length],['Researched',rows.filter(r=>r.researched).length],
-    ['Buyer candidates',rows.filter(r=>r.values.buyer).length],['Verified locations',rows.filter(r=>r.values.address).length],
-    ['Need review',rows.filter(r=>r.id && attention(r)).length]]
-  el('metrics').replaceChildren(...metrics.map(([label,count])=>{
+    review:'Ready for review',partial:'Partial results',completed:'Run complete',paused:'Paused',failed:'Run failed',cancelled:'Cancelled'})[run?.state]
+  el('stage').textContent=(data.synthetic?'Synthetic · ':run?.config.preview?'Discovery preview · ':
+    rows.some(r=>r.parent)&&rows.every(r=>!r.document.followed_up)?'Retained evidence · ':run?'Saved research · ':'')+(state||'Ready for discovery')
+  const count=fn=>rows.filter(r=>fn(r.commercial)).length
+  const staged=k=>count(p=>p.prospect.stages[k])
+  const metrics=[['Inventory',rows.length],['Local workplaces',staged('verified_local')],['Candidates',staged('candidate')],
+    ['Potential customers',staged('potential')],['Priority',count(p=>p.prospect.priority)],['Complete',staged('complete')],
+    ['Export ready',staged('export_ready')],['Qualified',staged('qualified')]]
+  if(data.register) el('stage').textContent='Supervised register · '+data.register[0].reference_day+' · Archived evidence'
+  const counts=data.market?Object.entries(grades).map(([grade,label])=>
+    [label,data.screening.filter(r=>r.category===grade).length]):metrics
+  el('metrics').replaceChildren(...counts.map(([label,count])=>{
     const span=node('span',label);span.prepend(node('b',count));return span
   }))
-  el('cost').textContent='S3 credits · '+budget.measured+' reported · '+budget.reserved+' reserved including spend · '+
-    (budget.ceiling-budget.reserved)+' available in this phase · '+(150-budget.reserved)+' remaining overall · '+countText(budget.hits,'cache hit')
+  el('cost').textContent='Project · '+budget.measured+' reported · S3 reserved '+budget.reserved+' · '+countText(budget.hits,'cache hit')
+  overview(data,revision,detail,()=>{page=0;table()})
+  portfolio(data.portfolio)
+  evidenceReview(data.assessment,source,fields=>action(async()=>{
+    await api('research/'+run.id+'/assessment',{...fields,revision})
+    await load(run.id)
+  }))
   el('problem').textContent=[...new Set((data.jobs||[]).map(j=>j.message).filter(m=>m && m!=='Screened out'))].join(' ')
   const audit=data.screening||[], panel=el('screening')
+  if(!!data.market!==(el('filter').dataset.inventory==='true')){
+    el('filter').dataset.inventory=String(!!data.market)
+    el('filter').replaceChildren(...(data.market?
+      [new Option('All screening','all'),...Object.entries(grades).map(([k,v])=>new Option(k+' · '+v,k))]:
+      directoryFilter))
+    el('filter').value='all'
+    el('sort').hidden=el('facets').closest('details').hidden=!!data.market
+    el('find').value=''
+    page=0
+  }
+  if(data.market){
+    panel.hidden=true
+    el('opportunities').hidden=true
+    el('stage').textContent='Discovery screening · '+state+' · No commercial qualification'
+    return table()
+  }
   panel.hidden=!audit.length
   const kept=new Set(audit.flatMap(s=>s.outcome==='Retained'?[s.domain||s.employer]:
     (s.matched_domains||[]).filter(domain=>rows.some(r=>r.domain===domain))).filter(Boolean))
@@ -120,7 +202,7 @@ function render() {
       p.append(node('small',s.reason), node('blockquote',s.excerpt))
     }
     if(item.unresolved_employer) p.append(node('small',item.unresolved_employer))
-    for(const role of ['owner','tenant','agency','developer']){
+    for(const role of ['owner','tenant','agency','developer','parent','subsidiary','operator']){
       if(item[role]) p.append(node('small',role+' · '+item[role]))
     }
     if(item.priority) p.append(node('small',item.priority+' research'))
@@ -130,26 +212,64 @@ function render() {
   }))
   table()
 }
+function screenedRow(r) {
+  const tr=node('tr'), cell=node('td'), button=node('button',r.employer)
+  button.onclick=()=>{
+    el('name').textContent=r.employer
+    const body=el('body')
+    body.replaceChildren(node('h3',r.category+' · '+grades[r.category]),node('p',r.reason),
+      node('p',r.role+' · '+r.relationship+' · '+r.industry),
+      node('p',(r.indicator||'Unknown')+' · '+r.workforce),
+      node('p',r.domain||'Official website unresolved'),node('p',r.missing),
+      node('h3','Supporting sources · '+r.source_type))
+    for(const ref of r.references) body.append(source(ref),node('small','Retrieved '+date(ref.retrieved)),node('blockquote',ref.excerpt))
+    modal.showModal()
+    body.scrollTop=0
+  }
+  cell.append(button,node('small',r.industry+' · '+r.category+' · '+grades[r.category]))
+  tr.append(cell)
+  const cells=[r.city,r.indicator?r.indicator+' · '+r.workforce:'Unknown','Unknown','Unchecked',
+    'Unchecked','Unassessed',r.identity+' · '+(r.previous?'Prior match':'No prior match')]
+  cells.forEach((v,i)=>{
+    const td=node('td',v)
+    td.dataset.label=document.querySelectorAll('th')[i+1].textContent
+    tr.append(td)
+  })
+  return tr
+}
 function table() {
   if(!data) return
   const filter=el('filter').value, term=el('find').value.trim().toLowerCase()
-  const filtered=data.rows.filter(r=>[r.name,r.domain,...Object.values(r.values)].join(' ').toLowerCase().includes(term)
-    && (filter==='all'||(filter==='review'?attention(r):filter==='signal'?r.values.move||r.values.hiring:r.values[filter])))
-  filtered.sort((a,b)=>el('sort').value==='size'?(b.lower||0)-(a.lower||0):
+  const filtered=data.market?data.screening.filter(r=>(filter==='all'||filter===r.category)&&
+    [r.employer,r.city,r.industry,r.domain,r.reason,r.workforce,r.publisher].join(' ').toLowerCase().includes(term)):
+    data.rows.filter(r=>matches(r.commercial)&&[r.name,r.domain,...Object.values(r.values)].join(' ').toLowerCase().includes(term)
+    && (filter==='all'||(filter==='review'?attention(r):filter==='signal'?Object.keys(r.commercial.signals).length:
+        filter==='buyer'?r.commercial.buyer.person:filter==='address'?r.commercial.site:r.values[filter])))
+  if(!data.market) filtered.sort((a,b)=>el('sort').value==='public'?b.commercial.prospect.score-a.commercial.prospect.score||a.name.localeCompare(b.name):
+    el('sort').value==='priority'?(data.register?a.commercial.rank-b.commercial.rank:researchOrder(a,b)):
+    el('sort').value==='score'?(data.register?(Number(b.previous)||0)-(Number(a.previous)||0):a.commercial.rank-b.commercial.rank):el('sort').value==='size'?(b.lower||0)-(a.lower||0):
     el('sort').value==='gaps'?a.missing.length-b.missing.length:a.name.localeCompare(b.name,'de'))
   page=Math.max(0,Math.min(page,Math.ceil(filtered.length/8)-1))
   const tbody=el('rows')
   tbody.replaceChildren()
   for (const r of filtered.slice(page*8,page*8+8)) {
+    if(data.market){tbody.append(screenedRow(r));continue}
     const tr=node('tr'), v=r.values
-    const name=node('button',v.legal||r.name)
+    const p=r.commercial
+    const name=node('button',(!data.register && el('sort').value==='score'?p.rank+' · ':'')+p.name)
     name.onclick=()=>detail(r)
     const company=node('td')
     company.append(name,node('small',v.industry||r.hints.industry||r.domain))
-    if(r.priority && r.priority!=='Not assessed') company.append(node('small',r.priority+' research'))
+    const plan=p.research
+    const q=p.prospect
+    const priority=node('strong',q.score+'/100 attractiveness'+(q.priority?' · Priority':''))
+    priority.className='priority-label'
+    company.append(priority,node('small',data.register?r.prior_priority:plan.priority+'/100 research priority · '+plan.maximum+' credits'))
     tr.append(company)
-    const cells=[v.address,v.local,v.lunch||(v.employer_lunch?v.employer_lunch+' · Employer only':r.hints.lunch),[v.hiring||r.hints.hiring,v.move||r.hints.move].filter(Boolean).join(' · '),v.buyer||(v.professional?'Role verified only':r.hints.buyer),
-      (6-r.missing.length)+'/6 supported',r.id && attention(r)?'Review':r.state]
+    const cells=[p.address.value||(p.branches.length?p.branches.length+' locations · select site':null),
+      data.register?q.basis+' · '+r.scale:p.staff.level==='E'?'Company only':p.staff.original?p.staff.original+' · '+p.staff.confidence:p.capacity.value||v.local,
+      p.lunch,Object.values(p.signals).map(c=>c.value).join(' · '),p.buyer.value||(v.professional?'Role only':r.hints.buyer),
+      data.register?r.previous+' · '+p.tier:p.score+'/100 · '+plan.assessment,p.confidence+' · '+(p.completeness==null?'Not assessed':p.completeness+'%')+' · '+p.tier]
     cells.forEach((value,i)=>{
       const td=node('td',value||'Unknown')
       td.dataset.label=document.querySelectorAll('th')[i+1].textContent
@@ -158,7 +278,7 @@ function table() {
     tbody.append(tr)
   }
   el('empty').hidden=!!filtered.length
-  el('empty').textContent=data.rows.length?'No matches. Try a different filter.':
+  el('empty').textContent=(data.market?data.screening:data.rows).length?'No matches. Try a different filter.':
     data.run?'No companies recorded yet. Check the worker and run status.':'Choose your market above to discover local employers.'
   el('page').textContent=filtered.length? (page*8+1)+'–'+Math.min(filtered.length,(page+1)*8)+' of '+filtered.length:'0 companies'
   el('prev').disabled=!page
@@ -169,6 +289,55 @@ function eventLabel(e) {
     e.confidence||'Check evidence','Event '+(e.date||'undated'),
     'Published '+(e.published||'unknown'),'Retrieved '+date(e.retrieved),'Publisher '+e.publisher].join(' · ')
 }
+function portfolio(view){
+  const panel=el('founder')
+  panel.replaceChildren()
+  panel.hidden=!view
+  if(!view) return
+  const head=node('div','')
+  head.className='tools'
+  head.append(node('h2','Founder shortlist'))
+  const args=new URLSearchParams({revision,ranking:data.ranking.revision})
+  for(const [kind,label] of [['founder','Ranked CSV'],['handover','Build 2 JSON']]){
+    const link=node('a',label)
+    link.href='/api/v1/research/'+data.run.id+'/export/'+kind+'?'+args
+    link.download=''
+    head.append(link)
+  }
+  const rows=view.rows
+  panel.append(head,node('p','Saved evidence · '+view.inventory+' labels reviewed → '+rows.length+
+    ' workplaces · '+rows.filter(r=>r.potential).length+' potential customers · '+
+    rows.filter(r=>r.assessment_ready).length+' assessment ready'))
+  const show=node('details','')
+  show.append(node('summary',rows.length>=10?'Top ten and supporting evidence':'Inspect the saved workplace'))
+  const grid=node('div','')
+  grid.className='founder-grid'
+  const pick=node('select','')
+  pick.setAttribute('aria-label','Ranked workplace')
+  rows.forEach(r=>pick.add(new Option(r.rank+'. '+r.company+' · '+r.score+'/100',r.id)))
+  function display(){
+    const row=rows[pick.selectedIndex]
+    const profile=node('div',''),proof=node('div','')
+    profile.append(node('strong',row.stage+' · '+row.completeness+'% complete'),
+      node('h3',row.company),node('p',row.workplace+' · '+row.industry),
+      node('p',row.rationale),node('p','P1 '+row.score+' / 100 · '+Object.entries(row.components)
+        .filter(([,n])=>n).map(([k,n])=>k+' '+n).join(' + ')),
+      node('p',row.risk),node('strong',row.question))
+    proof.append(node('strong',row.research_hold?'Research hold':'Draft candidate · approval required'),
+      node('p',row.person?row.person+' · '+row.role:'Decision-maker unknown'),node('p',row.meals),
+      node('p',row.method),node('p',row.signal_detail))
+    const links=node('details','')
+    links.append(node('summary','Evidence and sources'))
+    row.evidence.forEach(e=>links.append(node('p',e.fact+' · '+e.observed+' '),source({url:e.url,title:e.label})))
+    proof.append(links)
+    grid.replaceChildren(profile,proof)
+  }
+  pick.onchange=display
+  display()
+  show.append(pick,grid)
+  panel.append(show)
+}
+
 function source(c) {
   if(!/^https:\/\/[a-z0-9.-]+\//i.test(c.url||'')) return node('span','Source unavailable')
   const link=node('a',c.title || c.url)
@@ -180,14 +349,50 @@ function source(c) {
 function detail(r) {
   const body=el('body')
   body.replaceChildren()
+  body.append(node('small',date(data.run.created)+' · '+(r.parent?'Reassessment of '+r.parent:'Original run')+' · '+data.ranking.version))
+  if(data.register){
+    el('name').textContent=r.name
+    body.append(node('p','Research status · '+r.old_tier+' · Previous score '+r.previous),
+      node('p',r.workplace+' · '+r.industry),node('p',r.scale),node('p','Lunch · '+r.lunch),
+      node('p',r.buyer||'Relevant professional unknown'),node('p','Research '+(r.prospect.stages.complete?'complete':'incomplete')+' · Authority unconfirmed'))
+    if(r.interpretation) body.append(node('h3','Commercial hypothesis'),node('p',r.interpretation),
+      node('p','Workplace evidence · '+r.benefits),node('p','Research spend · '+r.spend))
+    publicBreakdown(body,r.prospect,source)
+    body.append(node('h3','Verification'),node('p',r.next),node('p','Missing · '+r.missing.join(', ')))
+    if(r.supporting?.length){
+      for(const entry of r.supporting){
+        const section=node('details')
+        section.append(node('summary',entry.kind+' · '+entry.method+' · '+entry.retrieved.slice(0,10)),
+          node('blockquote',entry.wording),source(entry))
+        body.append(section)
+      }
+    }else for(const url of r.urls) body.append(node('p',''),source({url}))
+    modal.showModal()
+    modal.scrollTop=0
+    return
+  }
+  const brief=r.document.briefing
+  if(brief){
+    body.append(node('h3','Commercial evidence review'),node('p',brief.conclusion),
+      node('p','Next check · '+brief.next),node('p','Score basis · '+brief.scoring))
+    for(const item of brief.findings){
+      const section=node('details')
+      section.append(node('summary',item.field+' · '+item.value),
+        node('p',item.basis),node('blockquote',item.excerpt),source(item),
+        node('small',item.method+' · Retrieved '+date(item.retrieved)+' · Published '+(item.published||'unknown')))
+      body.append(section)
+    }
+  }
+  researchPlan(body,r.commercial,source)
+  breakdown(body,r.commercial,source)
   el('name').textContent=r.values.legal||r.name
   body.append(node('p',r.domain+' · '+r.fit+' · No recorded interest'),
     node('p',r.values.address||'Location unverified'),node('small','Source coverage · '+countText(r.document.pages.length,'extracted page')+(r.document.followed_up?' · Targeted follow-up':r.document.reassessed?' · Rechecked from cache':'')),
     node('h3','Research status'),
     node('p',r.priority==='Not assessed'?'Priority not assessed':r.priority+' research · '+r.priority_reason),
     node('p',['Discovered',r.researched?'Researched':r.research_attempted?'Attempted':'Pending',
-      r.research_complete?'Core evidence complete':'Incomplete',r.commercially_eligible?'Commercially eligible':'Eligibility unconfirmed',
-      r.buyer_identified?'Buyer candidate identified':'Buyer unknown','Unqualified'].join(' · ')),
+      r.commercial.complete?'Core evidence complete':'Incomplete',r.commercial.tier,
+      r.commercial.buyer.person?'Buyer candidate identified':'Buyer unknown','Unqualified'].join(' · ')),
     node('small',Object.entries(r.field_status).map(([field,status])=>field+' · '+status).join(' / ')),
     node('h3','Internal review'),node('p',r.missing.length?'Missing · '+r.missing.join(', '):'Core fields documented'),
     node('p',r.flags.length?'Check evidence for '+r.flags.join(', '):'Verify current site coverage before considering fit.'))
@@ -298,7 +503,7 @@ for(const id of ['find','filter','sort']) el(id).oninput=()=>{page=0;table()}
 el('prev').onclick=()=>{page--;table()}
 el('next').onclick=()=>{page++;table()}
 el('refresh').onclick=()=>load()
-el('history').onchange=e=>{page=0;load(e.target.value)}
+el('history').onchange=e=>{page=0;weighting='';load(e.target.value)}
 for(const id of ['pause','cancel']) el(id).onclick=()=>action(async()=>{
   if(id==='cancel'&&!confirm('Cancel this run? Saved evidence will remain.')) return
   const command=id==='pause'&&data.run.state==='paused'?'resume':id

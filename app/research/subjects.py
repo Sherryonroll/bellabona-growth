@@ -8,6 +8,8 @@ NAME=TOKEN+r"(?: (?:& |and )?"+TOKEN+r"){0,4}"
 ACTION=(r"zieht (?:nach|um|in)|mietet (?:neue )?Büro|eröffnet|bezieht|verlegt|erweitert|"
         r"sucht (?:Verstärkung|ein)|beschäftigt|schafft neue|opens |relocates |is hiring")
 LABELS={"owner":"Eigentümer|Vermieter|property owner","developer":"Projektentwickler|developer",
+        "parent":"Muttergesellschaft|parent company","subsidiary":"Tochtergesellschaft|subsidiary",
+        "operator":"Betreibergesellschaft|local operator",
         "agency":"Personalvermittlung|Agentur|recruiter","tenant":"Mieter|tenant",
         "employer":"Arbeitgeber|employer|hiring organization"}
 INTERMEDIARY={"Recruitment aggregator","Recruitment agency","Chamber of commerce","Business directory",
@@ -60,6 +62,10 @@ def inspect(row,cfg):
     local=city=="city"
     def add(name,relation,excerpt,reason=None):
         name=re.sub(r"^(?:(?:Die|Der|Das|Bei|Unternehmen|Firma|The|Zum|Am|Im|Ab|Von|Für) )+","",name.strip())
+        if cfg.commercial:
+            name=re.sub(r"^(?:Technologie-Riese|Softwarekonzern|Industriekonzern|Automobilhersteller) ","",name)
+            if re.fullmatch(r"(?i)mitarbeit\w*|beschäftigte\w*|arbeitgeber|belegschaft",name):
+                return
         if not (2<=len(key(name))<=70 and re.fullmatch(NAME,name)) or name.casefold() in (
                 "standort","unternehmen","firma","geschäftsstelle","neuer standort","stadt","vermieter","arbeitgeber",
                 "der","sie","wir","mieter","standortwechsel","anbieter","geschäftsführung","niederlassung"):
@@ -79,10 +85,16 @@ def inspect(row,cfg):
         found[key(name)]=dict(name=name,relation=relation,excerpt=excerpt,url=row["url"],publisher=publisher,
             location=city,domain=None,reason=reason or "Explicit subject. Verify official site.",
             status="Review" if reason else "Provisional")
-    for relation in ("employer","tenant"):
+    for relation in ("employer","tenant","operator"):
         if relation in actors:
             add(actors[relation],relation,actors[relation])
     for part in (row["title"],row["text"]):
+        if cfg.commercial:
+            for m in re.finditer(r"\b("+NAME+r" (?:GmbH|AG|SE|KG))[, ]+(?:mit |hat |mit rund )?\d[\d.]* (?:Mitarbeiter|Beschäftigte)",part):
+                add(m[1],"workforce",m[0])
+            for m in re.finditer(r"(?:^|[•|] )("+NAME+r" (?:GmbH|AG|SE|KG))[, ]+(?:Standort|Werk|Niederlassung) [^•.]{2,80}",part):
+                if geography(m[0],cfg)=="city":
+                    add(m[1],"workplace",m[0])
         for m in re.finditer(r"\b("+NAME+r")\s+("+ACTION+r")[^•!?]{0,112}",part):
             relation="hiring" if m[2].startswith(("sucht","is hiring")) else "workforce" if m[2]=="beschäftigt" else "move"
             reason=None

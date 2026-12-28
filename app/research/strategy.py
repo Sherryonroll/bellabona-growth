@@ -139,6 +139,8 @@ def resolve(rows,cfg,job,provider,limit=2):
             calls+=1
             city=cfg.city if cfg.locale=="en" else next(iter(cities(cfg.city)[1:]),cfg.city)
             extra=provider.request(job,"search",{"query":f'"{name}" "{city}" Impressum Standort'})
+            for i,s in group:
+                s["lookup"]=calls
             possible=match(extra)
             direct,_=screen(extra,cfg)
             for p in direct:
@@ -194,7 +196,11 @@ def resolve(rows,cfg,job,provider,limit=2):
     for p in resolved.values():
         p.update(prequalify(p,p["seeds"]+p.get("origins",[]),cfg))
     pool=[p for p in resolved.values() if p["ceiling"]]
-    retained=sorted(pool,key=lambda p:p["priority"]!="Priority")[:cfg.target]
+    if cfg.commercial:
+        from .commercial_sources import prioritize
+        retained=prioritize(pool,job,cfg)[:cfg.target]
+    else:
+        retained=sorted(pool,key=lambda p:p["priority"]!="Priority")[:cfg.target]
     selected={p["id"] for p in retained}
     for item in audit:
         candidate=resolved.get(item.get("employer"))

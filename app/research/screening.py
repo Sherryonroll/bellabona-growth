@@ -6,6 +6,17 @@ from .events import clues
 from .workforce import SPELLED, SMALL
 
 WEIGHTS={"workforce":40,"signals":30,"regional":20,"geographic":10}
+COMMERCIAL={
+    "workforce":['"Standort" "Anzahl der Mitarbeiter" Umwelterklärung',
+                 '"am Standort" "Beschäftigte" Firmenzentrale Mitarbeiter',
+                 'Nachhaltigkeitsbericht "Mitarbeitende am Standort"',
+                 'Arbeitgeber "Mitarbeiter am Standort" Unternehmen'],
+    "regional":['größte Arbeitgeber Beschäftigte Unternehmen Standorte IHK Arbeitgeberranking',
+                'Wirtschaftsförderung Arbeitgeber Firmenverzeichnis Beschäftigte'],
+    "signals":['"neues Büro" Mitarbeiter Büroeröffnung Standort Erweiterung',
+               'Mitarbeiterbenefits Mittagessen Essenszuschuss Betriebsrestaurant Gemeinschaftsverpflegung',
+               'Karriere Stellenangebote Office Manager Personalreferent'],
+    "geographic":['Büropark Mieter Firmenzentrale Beschäftigte Gewerbegebiet']}
 TEMPLATES={
  "workforce":(
  ('"am Standort" "Mitarbeiter" Arbeitgeber','"employees" "at the site" employers'),
@@ -42,8 +53,12 @@ def plan(cfg,rounds=1):
         used[channel]+=1
         lang=int(cfg.locale=="en" or (cfg.locale=="de+en" and pos%2==1))
         city=cfg.city if lang else next(iter(cities(cfg.city)[1:]),cfg.city)
+        if cfg.scope=="municipalities" and cfg.municipalities and channel=="geographic":
+            city=cfg.municipalities[pos%len(cfg.municipalities)]
         phrases=TEMPLATES[channel]
         template=phrases[pos%len(phrases)][lang]
+        if cfg.commercial and not lang and pos<len(COMMERCIAL[channel]):
+            template=COMMERCIAL[channel][pos]
         radius=f" {cfg.radius} km" if channel=="geographic" else ""
         yield channel,f'"{city}" {template}{radius}'
 
@@ -57,8 +72,9 @@ def prequalify(profile,rows,cfg):
     publisher=bool(set(domain.split("."))&DENY or re.search(
         r"(?i)email & phone|stellenangebote in|jobs at|jobs für|geschäftsregister|inhaltliche konzeption und redaktion|bewerberportal|archives -|stellenportal|Jobbörse",text))
     geo=geography(text,cfg)
-    local=geo=="city"
-    place=any(re.search(r"(?i)(?:standort|niederlassung|büro|branch|office|hauptsitz|firmensitz|location|geschäftsstelle|[0-9]{5})[^\n•]{0,30}\b"+re.escape(c)+r"\b|\b"+re.escape(c)+r"\b.{0,20}(?:office|branch|contract|büro)",text) for c in cities(cfg.city))
+    local=geo in ("city","approved") or cfg.scope=="radius" and geo=="nearby"
+    locations=(*cities(cfg.city),*(cfg.municipalities if cfg.scope=="municipalities" else ()))
+    place=any(re.search(r"(?i)(?:standort|niederlassung|büro|branch|office|hauptsitz|firmensitz|location|geschäftsstelle|[0-9]{5})[^\n•]{0,30}\b"+re.escape(c)+r"\b|\b"+re.escape(c)+r"\b.{0,20}(?:office|branch|contract|büro)",text) for c in locations)
     url_place=any(re.search(r"/(niederlassungen|standorte|branches|locations)/",r["url"]) and
                   any(norm(c) in norm(r["url"]) for c in cities(cfg.city)) for r in seed)
     site=local and (place or url_place)
@@ -73,6 +89,10 @@ def prequalify(profile,rows,cfg):
               if norm(domain.split(".")[0]) in norm(r["text"]) and "team" not in r["text"].lower())
     sale=bool(re.search("(?i)für (?:firmen|unternehmen|kunden) in|for (?:businesses|companies|customers) in|im raum |aus der region",text))
     competing=bool(re.search(r"(?i)geschäftsadresse:|business address:|partner[- ]?autohäuser|im außendienst",text))
+    if cfg.commercial and re.search(r"(?i)Tochtergesellschaft|subsidiary|parent company|Muttergesellschaft",text):
+        competing=True
+    if cfg.commercial and re.search(r"\b(?:STANDORTE|INHALT|MITARBEITENDE|GESAMT|UMSATZ)\b",profile["name"]):
+        competing=True
     evidence=dict(identity=bool(legal),industry_hint=sector,location=geo,office_clue=site,
                   staffed_location_clue=site and workforce,workforce_clue=workforce,
                   business_activity=bool(sector or events),onsite=bool(re.search(r"(?i)vor ort|on.site|anwesenheit",text)),

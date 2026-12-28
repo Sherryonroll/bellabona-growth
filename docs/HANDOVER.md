@@ -1,6 +1,6 @@
 # Bella&Bona Growth OS handover
 
-**28 December 2026 · Build 4 public · Build 1 in progress.** S3 repaired locally and awaiting replacement review against base `59a5d69`. S4 has not started. See [research operations](research.md) and [progress](progress.md). Check current HEAD each session.
+**28 December 2026 · Build 4 public · Build 1 in progress.** S3 finalized on private main at `e06ad4b`. S4 commercial output and Build 2 handover await review. See section 20. Leave all workers off. See [commercial review and demo](commercial.md) and [progress](progress.md). Check current HEAD each session.
 
 Start with [AGENTS.md](../AGENTS.md), the top of [progress](progress.md), the relevant private playbook section and Git status. Read only modules needed for the task. Refresh this page after each completed build.
 
@@ -10,7 +10,7 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 
 | Build | Required outcome | State |
 |---|---|---|
-| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S3 pilot in review, S4 pending |
+| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S3 finalized, S4 pilot in review, 50 still required |
 | 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | Planned |
 | 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Planned |
 | 4 | Public calculator showing value first, validated fictional name, company, work email and headcount, one CRM enquiry and automatic task | Deployed |
@@ -23,7 +23,7 @@ The static public calculator computes in-browser. Only intake requires hosted se
 
 ## 3. Verified Git milestones
 
-Private `Sherryonroll/bellabona-growth`, branch `main`. All five commits are in local history. Remote main matched the release revision at handover review.
+Private `Sherryonroll/bellabona-growth`, branch `main`. Remote and local main matched S3 at S4 start.
 
 | Sprint | Commit | Result |
 |---|---|---|
@@ -32,6 +32,7 @@ Private `Sherryonroll/bellabona-growth`, branch `main`. All five commits are in 
 | S2 | `8ae8eb3ff3d625a4efce6d15f91528c0ce3c6369` | Planner, CRM and intake |
 | S2a | `e411e0299f6099441285e1ff3d8aaead0ae0ed5a` | Verified database TLS and packaging safeguards |
 | S2a | `f147817a15a928249eed5b7023d7cd0d35f92b2c` | Wrangler pin and deployed revision |
+| S3 | `e06ad4b25182bfe7e5cc994b09116d117bb77b66` | Evidence-backed discovery and recoverable research |
 
 ## 4. Module map
 
@@ -141,7 +142,45 @@ Follow [AGENTS.md](../AGENTS.md). One explicit START per sprint. Review the exac
 - Manual 30-day retention review of records, captures and applicable backups first due 26 January 2027 at 18:09 UTC. Preserve private evidence. Global quota lacks a trusted per-source identifier.
 - Temporary campaign sessions, limited paraphrase coverage and physical microphone verification remain open. No production load claim.
 
-## 17. Next objective · Build 1
+## 17. Build 1 · S4 prospect ranking and workforce-first review
+
+Previous private outputs are under `private/s4-prospect/`. Start with `review.md`, `comparison.csv`, `workforce-observations.csv`, `source-efficiency.csv` and `snapshot.sha256`. Preserve the 52-file pre-change baseline in `baseline.zip`, the full strategy register and previous gates. Authenticated Lead Intelligence shows the frozen P1 register for the same workspace, city and persona. Current research flags and strict assessment fields are independent. Company history retains versioned formal rankings. No model changes.
+
+150 keys, 11 supported local workplaces, 68 candidate flags, ten research priorities, one provisional potential using dated evidence, two relevant current professionals, zero complete, strict, ready or qualified. The 12-request trial separately recovered 13 undated directory observations with city addresses, 11 at preferred scale before continuity checks. Do not promote them to current site floors. Closed after a pre-dispatch account-check 429. Preserve 100 snapshots and 243 tickets, S3 146 and S4 97, 213 reported, 753 conservative left. Proposed 453 further reservations are unauthorized. No jobs active. Next decision concerns verification of workforce scope, dates and buyer evidence. No additional live work, finalization or S5 authorized.
+
+### Earlier controlled commercial enrichment review
+
+Start with ignored `private/s4-enrich/review.md`, `profiles.md`, `quality.md`, `comparison.csv`, `expenditure.csv` and `snapshot.sha256`. The 48-path input and broad evidence are in `baseline.zip`. Preserve the original 187 decisions. The new run has six employer records. Prior 94 snapshot and 216 ticket hashes matched. Preserve 100 snapshots and 231 tickets now. Closed S3 used 146 and S4 used 14 + 36 + 20 + 15. Responses report 202 credits. Free account counters lagged. Conservative balance 765, paid usage reported zero. No queued or running work.
+
+The approved first half met the two-workplace and one site-observation condition. The observation is undated and below 50. The second half found a wrong foreign entity, an out-of-city headquarters and a changed plant operator. A usage check returned 429 before two extractions. The gate closed with three slots unused. Final balance check succeeded. Six direct requests including policy checks yielded three pages for one employer. No direct or provider allowance remains open. Zero eligible, export-ready or qualified companies. A new small recovery decision is pending. No bulk enrichment, Git finalization, deployment or S5.
+
+### Earlier S4 broad commercial discovery review
+
+Start with ignored `private/s4-broad/review.md`, `priority20.md`, `inventory.csv`, `holdout.csv` and `snapshot.sha256`. The reviewed 44-file input is preserved in `baseline.zip`. All 94 historical snapshots and 196 prior tickets matched their fingerprints. Preserve 216 tickets now. Closed S3 used 146 and S4 used 14 + 36 + 20. Responses report 188 credits. Free counters lagged. Conservative balance 780, paid usage reported zero. No queued or running work. No authorization remains.
+
+The latest city and Office Manager preview has 187 supervised decisions. 135 city associations include 11 earlier records and 25 other prior mentions. Of 99 new names, 16 have size clues and none has verified local staffing. All seven stronger workplace opportunities had earlier matches. Zero new completed or qualified prospects. Stage A and inexpensive screening only. No model changes. Preserve frozen results and review decisions. The third-batch sample is now known. Next decision concerns a separate small test of site verification with a stop after three employers. Do not start it, finalize S4 or begin S5.
+
+### Earlier FIX S4 interpretation and local comparison
+
+Start with ignored `private/s4-interpretation/review.md`, `failure-matrix.csv`, `benchmark.csv` and `snapshot.sha256`. The 41-file input and prior evidence are in `baseline.zip`. Derived records are private files only. The console keeps the original stored assessments. Use the synthetic UI evidence and the derived export for comparison. No historical snapshot, ledger entry or gate changed. All 94 snapshot and 196 reservation hashes matched, 168 credits reported, 800 conservative remaining. No more research authorized.
+
+The four known records recover scoped workplace evidence but produce no export-ready or qualified companies. Preserve the 50-company requirement and both signal detectors. Both installed local models were tested sequentially. Neither added accepted evidence. Keep the existing default and the research-only environment override. No model selection, live scaling, finalization or next sprint authorized. Next objective is independent generalization and screening yield before any expansion.
+
+### Historical S4 controlled validation
+
+Read ignored `private/s4-validation/review.md` and `snapshot.sha256`. The reviewed 38-file checkpoint is preserved in `reviewed.zip`. All 90 previous snapshot rows and 160 reservation rows matched. Preserve 94 snapshots and 196 tickets now. S3 remains exhausted at 146. Closed S4 gates used 14 and 36. Cumulative provider responses reported 168 credits, conservative balance 800. Account counters lagged. No additional authorization. Leave the dedicated local databases, pilot rows, worker credentials and infrastructure intact.
+
+The latest Nuremberg / Office Manager run contains four preselected employers. Automatic records are frozen. Review the separate private evidence register before relying on any company, role or workforce attribution. The site table parser missed a subsidiary split. No strict prospects or qualified leads. Discovery, current timing signals and commercial completeness remain unproven. Qwen3 4B added no validated facts on the frozen diagnostic set. No model switch, expansion, finalization or next sprint approved.
+
+### Historical FIX S4 employer-specific research review
+
+The previous 33-file review (`e5183306bd7e2e9fdbae13b8baf714e761c14e98b9c43adf991df0f8308c580f`) is archived in ignored `private/s4-fix/before.zip`. All 10 original S4 search payloads were matched to the ledger. None was a dedicated employer-specific commercial query. Each company had only one extraction slot. Do not extrapolate buyer, workforce or fit yield from this design.
+
+The G1 planner separates research priority, strict commercial score, confidence and completeness. Read `private/s4-fix/review.md`, `comparison.csv`, `document-audit.csv`, `experiment.csv` and `snapshot.sha256`. Offline derived results cover 20 employers, 126 document versions, seven single workplaces and zero strict prospects. Six older operator-supplied documents remain marked. The proposed 36 reservations replace the earlier suggestion. They have no authorization. Keep both gates shut at 146 and 14 spent, 135 reported, 836 estimated balance. All 90 snapshots and 160 tickets are preserved. No new model installed. No live validation, finalization or Sprint 5.
+
+The S3 notes below are historical. The three authorized whitespace fixes produced final S3 manifest `ea7dc450ac4766344e7bc91f6f76bdb8d62d4c1b649676af5755443ae1e83fbb`. Git history confirms finalization. Commercial completeness and unattended discovery remain open. S3 Qwen3 4B contributed zero incremental validated facts. Keep `BB_RESEARCH_MODEL` configurable.
+
+S4 used 14 reservations and 12 reported credits, then closed its separate allocation. Cumulative 160 reserved, 135 reported, conservative estimate 836. Never resume from an estimate. Preserve the 82 S3 snapshots, four live pilot documents and four offline child documents. The latest run is an offline replay. Review ignored `private/s4/review.md` before discussing another validation. No qualified leads, eligible shortlist, live second city or authority to expand. Await the user's decision. Leave all jobs stopped and do not finalize S4.
 
 **Earlier FIX S3 checkpoint.** Preserve both local databases, the paired volume, operator and DPAPI files, original private review and ignored `private/s3-fix/` checkpoint. All 51 parent documents matched the backup. Start the regular private application on 8768 and use the matching research launcher as described in [operations](research.md). Leave the worker off. Use the latest Nuremberg run with Office Manager. Earlier evidence remains selectable.
 
@@ -157,7 +196,7 @@ At the earlier checkpoint, 134 of 150 credits were reserved, 113 reported, one r
 
 Review screening subjects separately from published domains. Four focal employers recovered by name. With the default two identity lookups, three websites matched exact retained queries. Four lookup slots yielded all four. Precision against the private prior shortlist was 11/14, recall 11/13. A site table yielded a report estimate only. A branch opening is historical and a move lacks a year. No current threshold, qualified lead or validated AI increment. The offline result supports supervised use with human review, not unattended scale. Check the latest private manifest before any finalization.
 
-**S4 requires its own start.** Expand toward 50+, disclose shortfalls, apply configurable scoring, explain the top ten and export private spreadsheet-safe CSV plus a sanitized sample. Test ties, duplicates and city changes.
+**Remaining S4 work.** Improve workplace attribution, buyer coverage and current site estimates before requesting supervised expansion. Verify a complete 50-company export and ten eligible explanations. Real cross-city validation requires separate authorization.
 
 ## 18. Roadmap and deadline
 
@@ -170,3 +209,31 @@ Under private `reference/`, consult `CASE_BRIEF.md` for scope and grading, `Bell
 ## 20. Decisions to preserve
 
 No real outreach, senders, diallers, live calendars or campaign publishing. Research, professional contacts, recordings and exports stay private. Never infer site staffing from global totals or canteen absence from silence. A city change starts a fresh run. A buyer change may reuse verified site facts but invalidates dependent approvals. Keep the public assessment isolated from the console and future research worker.
+
+## 18. Build 1 · S4 workforce verification and prospect conversion review
+
+Start with ignored `private/s4-verify/review.md`, `reconciliation.csv`, `automatic-vs-assisted.csv`, `evidence.csv`, `requests.csv` and `snapshot.sha256`. Baseline archive preserves the 60 reviewed files. Use the private dashboard's latest Nuremberg and Office Manager run for the 13 observations. The previous register remains in history. No research jobs active. Do not reopen prior gates.
+
+Seven of ten investigated workplaces supported, nine relevant listed professionals and two provisional opportunities using explicitly undated evidence. No confirmed new current site minimum, independently corroborated estimate, formal eligibility, complete company, ready export or genuine lead. Preserve all 100 snapshots. Cumulative reservations 281 (146 S3 and 135 S4), 247 reported (123 and 124), conservative balance 715. No more research authorized. Account totals lagged request reporting. Maintain protected reserve and per-request ledger.
+
+Next decision concerns a new source for dated site allocations and independent validation of assisted attribution. No reliable path to 50 formal records measured. S4 remains open. Await the operator before further action.
+
+## 19. Build 1 · S4 final extraction and assessment alignment review
+
+28 December 2026. Private main base e06ad4b. The original employer assessment in ignored reference material governs commercial acceptance. Use [the current demo guide](commercial.md) before the older sprint rules. Keep the 64-path predecessor archive and all retained evidence private. See `private/s4-aligned/review.md`, `evidence-trace.csv`, `field-gaps.csv`, `file-review.csv` and `snapshot.sha256`. Use the isolated research database only. The local review tables are installed. The saved 13-record campaign and its reviewed edition are separate from the combined inventory.
+
+On known cases the deterministic path recovered eight of nine roles, five of seven address matches and the documented recurring lunch. The remaining cases retain supervised attribution. No incremental validated facts from either local model. The six required fields are distinct from interest and authority. Zero complete records out of the required 50. Of 18 supported locations all need canteen evidence and 14 need workforce estimates. Four estimates have age or scope caveats. Use the field gaps before considering further acquisition.
+
+Ledger unchanged at 100 snapshots, 281 reservations, 247 reported and 715 conservative remaining. The proposed 415 are unapproved. No active research jobs. Leave workers off. Await explicit decision on research allocation, hosted inference, finalization or a later sprint. No automatic advancement.
+
+## 20. Build 1 · final commercial review and Build 2 handover
+
+28 December 2026. S4 remains open on private main base `e06ad4b`. This section supersedes earlier counts. Await **FINALIZE S4**. A later sprint requires separate authorization. Start with [the offline walkthrough](build1-demo.md) and the original assessment under ignored reference material. Keep research, dispatch, models and external services off.
+
+The combined private founder review covers 159 consolidated labels. The 18 prior workplaces plus ten recovered from existing material yield 28 distinct supported workplaces, 22 short of 50 even before fit. Eight planning estimates, 15 public professionals, one reported staff canteen, four provisional potential customers, zero complete, zero assessment-ready, zero qualified. A staff benefit and a job listing cannot establish unmet demand. No verified current timing points. Saved evidence and supervised interpretation do not establish fresh unattended discovery yield.
+
+**Build 2 entry point.** Use `private/s4-final/Build_2_handover.json`, schema `build1.prospects.v1`. Its ten priority records include two candidates for draft planning and eight holds. The full hold register covers 26 of 28. Use stable IDs and check the portfolio digest. Fail closed on a stale revision, missing evidence, incompatible schema, hold or absent named role. Use only supported facts linked by evidence ID. Preserve uncertainty and keep hypotheses, questions, objections and value propositions separate. No purchasing authority or interest confirmed. No approval or external sending capability. No sequences or Sprint 5 work in this review.
+
+The 13-record campaign register and the consolidated founder shortlist have different scopes. Use **Founder shortlist** for the paired CSV and JSON. A changed assessment invalidates the published view until re-reviewed. The private workbook is a fixed review copy. The scoped publication, evidence corpus, scripts, gates and launches stay outside Git. See `private/s4-final/review.md`, `Inventory_audit.csv`, `Evidence.csv`, `snapshot.sha256`, `file-review.csv` and `baseline.zip`. The latter preserves the preceding 74-file review. Do not regenerate the baseline from the working tree.
+
+Checkpoint A closed after four of six reservations. The only approved history ends at 285 reservations, 250 reported credits and 711 conservative remaining against a protected floor of 708. No new spend or balance probe. Verify locally with `.\.venv\Scripts\python.exe -B -m app.research.ledger`. The read-only audit requires both private historical manifests and the closed receipt. A further allocation would require explicit approval and independent verification. Never reopen the verification worker.

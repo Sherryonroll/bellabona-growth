@@ -16,10 +16,18 @@ DB = "bb_s3_stage" if os.environ.get("BB_RESEARCH_STAGE") == "1" else "bb_s3"
 PRIVATE = ROOT.parent / "private" / DB
 
 
+from .prospect import WEIGHTS
+
+
 class Settings(Selection):
+    prospect_weights: dict[str,int] = Field(default_factory=lambda:dict(WEIGHTS))
+    scope: Literal["core","municipalities","radius"]="core"
+    municipalities: list[str]=Field(default_factory=list,max_length=24)
+    commercial: bool = False
+    weights: dict[str,int] = Field(default_factory=lambda:dict(need=25,demand=25,support=15,timing=15,buyer=10,overlap=10))
     radius: int = Field(default=25, ge=1, le=100)
     minimum: int = Field(default=50, ge=1, le=100000)
-    target: int = Field(default=10, ge=1, le=15)
+    target: int = Field(default=10, ge=1, le=60)
     locale: Literal["de+en", "de", "en"] = "de+en"
     hiring_days: int = Field(default=60, ge=1, le=180)
     move_days: int = Field(default=365, ge=1, le=730)
@@ -27,13 +35,24 @@ class Settings(Selection):
     version: Literal[1] = 1
     preview: bool = False
     discovery_requests: int=Field(default=10,ge=1,le=20)
-    resolution_requests: int=Field(default=2,ge=0,le=4)
+    resolution_requests: int=Field(default=2,ge=0,le=10)
     priority_ceiling: int=Field(default=5,ge=1,le=8)
     standard_ceiling: int=Field(default=2,ge=1,le=5)
     channel_weights: dict[str,int]=Field(default_factory=lambda:dict(workforce=40,signals=30,regional=20,geographic=10))
 
     @model_validator(mode="after")
     def check_allocation(self):
+        import re
+        if (set(self.prospect_weights)!=set(WEIGHTS) or min(self.prospect_weights.values())<0
+                or sum(self.prospect_weights.values())!=100 or any(not re.fullmatch(r"[^\W\d_][^\W\d_ .-]*(?:[ .-][^\W\d_]+)*",v)
+                or len(v)>60 for v in self.municipalities)):
+            raise ValueError("Check prospect weights or municipality names")
+        if not self.commercial and (self.target>15 or self.resolution_requests>4):
+            raise ValueError("Legacy research limits exceeded")
+        if (set(self.weights)!={"need","demand","support","timing","buyer","overlap"}
+                or min(self.weights.values())<0 or sum(self.weights.values())!=100
+                or (self.commercial and self.minimum<50)):
+            raise ValueError("Check commercial weights and local minimum")
         if (set(self.channel_weights)!={"workforce","signals","regional","geographic"}
                 or sum(self.channel_weights.values())!=100 or min(self.channel_weights.values())<0
                 or self.standard_ceiling>self.priority_ceiling):
@@ -133,6 +152,9 @@ def finish(job, state, message="", *, profiles=(), document=None, delay=0):
             end = ("failed" if statuses == {"failed"} else "partial" if statuses & {"failed","partial"}
                    else "review" if "review" in statuses else "completed")
             db.execute("update runs set state=%s where id=%s", (end, run))
+            if document is not None and job["config"].get("commercial") and document.get("extraction"):
+                from .review_queue import publish
+                publish(db,ws,run,Settings.model_validate(job["config"]))
 
 
 def control(ws, run, action):

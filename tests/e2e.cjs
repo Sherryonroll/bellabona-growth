@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 const { pathToFileURL } = require('node:url')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
-const shots = process.argv.includes('--s3') ? 'private/s3-resolution/regression/' : 'private/screenshots/'
+const shots = process.argv.includes('--s4') ? 'private/s4-final/ui/' : process.argv.includes('--s3') ? 'private/s3-resolution/regression/' : 'private/screenshots/'
 const endpoint = '**/api/v1/intelligence/analyse'
 
 async function run() {

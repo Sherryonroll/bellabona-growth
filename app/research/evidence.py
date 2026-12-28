@@ -33,8 +33,25 @@ REQUIRED = ("legal","address","industry","local","lunch","buyer")
 stamp=events.stamp
 
 
-def local_pattern(cfg):
-    return r"\b(?:"+"|".join(re.escape(c) for c in cities(cfg.city))+r")\b"
+def local_pattern(cfg,text=""):
+    names=list(cities(cfg.city))
+    if cfg.scope=="municipalities":
+        names+=cfg.municipalities
+    if cfg.scope=="radius":
+        for town,km in distances(text,cfg).items():
+            if km<=cfg.radius:
+                names.append(town)
+    return r"\b(?:"+"|".join(re.escape(c) for c in names)+r")\b"
+
+
+def distances(text,cfg):
+    """Only explicit distances next to a postal address, never a general radius claim."""
+    core="|".join(re.escape(c) for c in cities(cfg.city))
+    result={}
+    for m in re.finditer(r"\b\d{5}\s+([A-ZÄÖÜ][\w-]{1,39})[, (]{1,3}(\d{1,3}(?:[.,]\d+)?)\s*km\s+(?:von|from)\s+(?:"+core+r")\b",text):
+        value=float(m[2].replace(",","."))
+        result[m[1]]=max(result.get(m[1],0),value)
+    return result
 
 
 def extract(profile, row, cfg):
@@ -44,14 +61,16 @@ def extract(profile, row, cfg):
     if not host or re.search(
             r"/(?:referenz\w*|case-stud\w*|kunden\w*|customer\w*|references?|portfolio|projekt\w*)/",row["url"],re.I):
         return []
-    city=local_pattern(cfg)
     text=row["text"]
+    city=local_pattern(cfg,text)
     out=[]
     today=datetime.fromisoformat(row["retrieved"]).date()
     def emit(field,value,span,excerpt,reason,review=False,**info):
         if not span or span not in excerpt or (excerpt not in text and field!="warning"):
             return
-        if external:
+        if external and field=="archive_staff":
+            review=True
+        elif external:
             if field not in ("local","lunch","hiring","move") or norm(domain.split(".")[0]) not in norm(excerpt):
                 return
             review=True
@@ -65,17 +84,43 @@ def extract(profile, row, cfg):
     if m:
         unsafe=m.string
         emit("warning","Instruction blocked",m[0],unsafe[max(0,m.start()-30):m.end()+40],"Quarantined document",True)
+        # A standard application instruction can coexist with a benefits list. Keep the
+        # original quarantined. Parse only isolated, non-instruction benefit fragments.
+        if (cfg.commercial and not external and row["source"]=="extract" and
+                not HOSTILE.search(row["title"]) and re.search(r"/(?:karriere|careers?)(?:/|$)",row["url"])
+                and all(re.fullmatch(r"(?i)sende (?:deine|ihre) (?:aussagekräftige )?Bewerbung per E-Mail",x[0])
+                        for x in HOSTILE.finditer(text))):
+            from .observations import extract as scoped
+            for block in re.split(r"•\s*(?:…|\[…)\]\s*•",text):
+                if not HOSTILE.search(block):
+                    scoped(block,row,profile,cfg,city,emit,benefits_only=True)
         return out
     # Keep street and postal code in the same address block.
-    for m in re.finditer(r"("+STREET+r")[ ,•|–-]{1,12}((?:D-)?\d{5})\s+("+city+r")",text,re.I):
+    if external and cfg.commercial and row["source"]=="extract":
+        from .reports import historical_lead
+        historical_lead(text,profile,row,city,emit)
+    street_pattern=STREET
+    if cfg.commercial:
+        street_pattern+=r"|[A-ZÄÖÜ][\wäöüß-]+ Str\.\s*\d{1,4}[a-z]?(?:\s*[-–/]\s*\d+)?"
+    for m in re.finditer(r"("+street_pattern+r")[ ,•|–-]{1,12}((?:D-)?\d{5})\s+("+city+r")",text,re.I):
         excerpt=text[max(0,m.start()-65):m.end()+15]
         preceding=text[max(0,m.start()-60):m.start()]
+        street=re.sub(r"^GmbH\s*(?=[A-ZÄÖÜ])","",m[1]) if cfg.commercial else m[1]
+        if street!=m[1]:
+            preceding+="GmbH"
         mismatch=bool(re.search(r"\b(?:GmbH|AG|KG|SE)\b",preceding) and not legal_names(preceding,domain))
         warehouse=bool(re.search(r"lagerverkauf|logistikzentrum|warehouse|auslieferungslager",preceding[-42:],re.I))
-        emit("address",f"{m[1]}, {m[2]} {m[3]}",m[0],excerpt,
+        emit("address",f"{street}, {m[2]} {m[3]}",m[0],excerpt,
              "Separate logistics site" if warehouse else "Check adjacent employer" if mismatch else "Street, postal code and campaign city",mismatch or warehouse,
-             street=m[1],postcode=m[2],city=m[3],country="DE")
+             street=street,postcode=m[2],city=m[3],country="DE",
+             distance_km=distances(m[0]+text[m.end():m.end()+65],cfg).get(m[3]) if cfg.scope=="radius" else None)
+    if not external and cfg.commercial:
+        from . import observations
+        observations.extract(text,row,profile,cfg,city,emit)
     if not external and row["source"]=="extract":
+        if cfg.commercial:
+            from .reports import tables
+            tables(text,profile,row,city,emit)
         workforce.report(text,profile,row,city,emit)
         context.imprint_role(text,row,profile,cfg,emit)
     for line,local in context.passages(text,profile,cfg,city):
@@ -83,6 +128,8 @@ def extract(profile, row, cfg):
             emit(field,value,span,line,reason,review,**extra)
         for name in legal_names(line,domain):
             partial=bool(re.search(r"\b[A-ZÄÖÜ]\w+\s+[A-ZÄÖÜ]\w+\s+$",line[:line.index(name)]))
+            if cfg.commercial and re.search(r"\b(?:STANDORTE|INHALT|MITARBEITENDE|GESAMT|UMSATZ)\b",name):
+                continue
             put("legal",name,name,"Check full legal prefix" if partial else "Company suffix and matching domain",partial)
         specific=list(activity.classify(line,profile,row))
         for category,span in specific:
@@ -99,8 +146,19 @@ def extract(profile, row, cfg):
         if not local:
             workforce.company_size(line,domain,put)
         workforce.classify(line,local,put)
+        if local and not external and row["source"]=="extract":
+            from .commercial_sources import policies
+            policies(line,put)
+            if cfg.commercial and not re.search(r"(?i)weltweit|konzern|group|worldwide|geplant|zukünftig|planned|mehrere|across|deutschlandweit|kunden|clients?",line):
+                for m in re.finditer(r"(?i)\b("+workforce.NUM+r")\s*(FTE|Vollzeitäquivalente|Arbeitsplätze|Schreibtische|desks|seats)\b",line):
+                    unit="FTE" if m[2].lower() in ("fte","vollzeitäquivalente") else "workstations"
+                    scope="site" if unit=="FTE" else "capacity"
+                    put("capacity",m[0],m[0],"Local workload or seats. Verify actual employee count.",True,
+                        scope=scope,unit=unit,site_evidence=cfg.city)
         job=bool(re.search(context.JOB+"|"+events.OPEN,line,re.I))
         context.professional(line,local,row,profile,cfg,put)
+        if cfg.commercial and not external and row["source"]=="extract":
+            observations.food(line,local,put)
         meal=re.search(r"betriebsgastronomie|betriebsrestaurant|mitarbeiterrestaurant|(?:betriebs)?kantine|canteen|cafeteria|essensmarken|essensgutschein|(?:mittag)?essenszuschuss|meal vouchers?|(?:meal|lunch) subsidy|catering|verpflegung|mittagessen",line,re.I)
         unknown=re.search(r"unbekannt|keine (?:angaben|information)|nicht bekannt|unknown|no information|unklar|nicht angegeben|we do not know|keine aussage",line,re.I)
         if meal and not unknown:
@@ -118,7 +176,7 @@ def extract(profile, row, cfg):
             elif re.search("catering",meal[0],re.I):
                 value="External catering mention"
             if value in ("Meal vouchers","Meal subsidy"):
-                direct=bool(re.search(r"wir bieten|wir zahlen|erhalten|we (?:provide|offer)|our employees|benefits:|profitier",line,re.I)
+                direct=bool(re.search(r"wir bieten|wir zahlen|bieten wir|zahlen wir|erhalten|we (?:provide|offer)|our employees|benefits:|profitier",line,re.I)
                             and not re.search(r"kein|not |no |ohne",line,re.I))
             if re.search("ersetzen|replacement|anbieterwechsel",line,re.I):
                 value,direct="Possible replacement",False
@@ -136,6 +194,9 @@ def extract(profile, row, cfg):
                     bool(not direct or risk),independent=bool(direct and not risk),
                     scope="site" if local else "employer")
         if not local:
+            if cfg.commercial and not external and row["source"]=="extract":
+                from .commercial_sources import multi_city
+                multi_city(line,city,put,today,cfg)
             continue
         for field,pattern in (("attendance","hybrid|homeoffice|remote work|vor ort|anwesenheit|on.site"),
                   ("benefits","benefits|zusatzleistungen|arbeitgeberleistungen")):
@@ -172,13 +233,16 @@ def evaluate(profile,rows,cfg,judge=None,limit=3):
     logistics=set()
     for row in sorted(rows,key=lambda r:r["source"]!="extract"):
         for c in extract(profile,row,cfg):
-            canonical=norm(c["street"]+c["postcode"]) if c["field"]=="address" else norm(c["value"])
+            from .blocks import address_key
+            canonical=address_key(c["street"],c["postcode"]) if c["field"]=="address" else norm(c["value"])
             if c["field"]=="address" and c["reason"]=="Separate logistics site" and c["source"]=="extract":
                 logistics.add(canonical)
-            key=(c["field"],canonical,c.get("event"))
+            key=(c["field"],canonical,c.get("event"),c.get("report_year") if c["field"]!="legal" else None)
             prev=claims.get(key)
             if not prev or (c["source"]=="extract" and
-                            ((c.get("scope")=="local" and c.get("strong") and prev.get("scope")!="local")
+                            ((c.get("operator") and (not prev.get("operator") or
+                                                   (c.get("report_year") or 0)>(prev.get("report_year") or 0)))
+                             or (c.get("scope")=="local" and c.get("strong") and prev.get("scope")!="local")
                              or (c["status"]=="supported" and prev["status"]!="supported")
                              or (c.get("strong") and not prev.get("strong")))):
                 claims[key]=c
@@ -186,8 +250,19 @@ def evaluate(profile,rows,cfg,judge=None,limit=3):
     items=list(claims.values())
     checks=augment(profile,rows,cfg,items,judge,limit) if judge else []
     context.resolve_people(items,profile["id"])
+    if cfg.commercial:
+        from .observations import department
+        from .subjects import key as org
+        operators=[c for c in items if c.get("operator") and c["status"]=="supported"]
+        for c in items:
+            if c["field"]=="buyer":
+                c["department"]=department(c["role"])
+                if c.get("employer")==profile["id"] and profile.get("name"):
+                    c["employer"]=profile["name"]
+            if operators and c["field"]=="legal" and not c.get("operator") and all(org(c["value"])!=org(o["value"]) for o in operators):
+                c.update(status="review",reason="Other legal entity on shared domain. Verify relationship.")
     for c in items:
-        if c["field"]=="address" and norm(c["street"]+c["postcode"]) in logistics:
+        if c["field"]=="address" and address_key(c["street"],c["postcode"]) in logistics:
             c.update(status="review",reason="Separate logistics site, check operating purpose")
         if profile.get("indicators",{}).get("entity_review") and c["field"] in (
                 "lunch","employer_lunch","buyer","local","move","hiring","industry"):
@@ -195,7 +270,16 @@ def evaluate(profile,rows,cfg,judge=None,limit=3):
     for field in ("local","lunch","employer_lunch","hiring","move","buyer","industry","global","attendance","legal","address"):
         group=[c for c in items if c["field"]==field and c["source"]=="extract"]
         verified=[c for c in group if c["status"]=="supported"]
+        if field=="local" and cfg.commercial:
+            for year in {c.get("report_year") for c in verified if c.get("report_year")}:
+                series=[c for c in verified if c.get("report_year")==year]
+                if len({c.get("reported") for c in series})>1:
+                    for c in series:
+                        c.update(status="conflict",reason="Competing figures in the same edition")
+            verified=[c for c in verified if not c.get("report_year")]
         if field in ("local","lunch","employer_lunch","legal","address") and len(verified)>1:
+            if field in ("lunch","employer_lunch") and not {"Internal canteen","No internal canteen"}<={c["value"] for c in verified}:
+                continue
             imprint=[c for c in verified if re.search(r"/(impressum|imprint)/?$",c["url"])]
             for c in verified:
                 if field=="address" and len(imprint)==1 and c==imprint[0]:

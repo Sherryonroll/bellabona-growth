@@ -5,7 +5,8 @@ const assert = require('node:assert/strict')
 const pilot = process.argv.includes('--pilot')
 const standard=process.argv.includes('--standard')
 const port = standard ? 8768 : pilot ? 8767 : 8766
-const folder='private/s3-resolution/'
+const commercial=process.argv.includes('--s4')
+const folder=commercial?'private/s4-final/ui/':'private/s3-resolution/'
 fs.mkdirSync(folder,{recursive:true})
 async function run(){
   const browser=await chromium.launch()
@@ -30,6 +31,188 @@ async function run(){
     await page.waitForURL(local+'/')
     await page.getByRole('link',{name:'Lead Intelligence'}).click()
     await page.waitForSelector('#cost:not(:empty)')
+    let inventory=false
+    if(commercial && pilot){
+      const current=await (await page.request.get(local+'/api/v1/research')).json()
+      if(current.portfolio){
+        const {rows}=current.portfolio
+        const pane=page.locator('#founder')
+        await pane.locator('summary').first().click()
+        const choose=pane.getByLabel('Ranked workplace')
+        assert.deepEqual(await choose.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),rows.map(r=>r.id))
+        for(const row of rows.slice(0,10)){
+          await choose.selectOption(row.id)
+          assert.equal(await pane.locator('h3').innerText(),row.company)
+          assert((await pane.innerText()).includes('P1 '+row.score+' / 100'))
+        }
+        for(const [kind,file] of [['founder','Ranked_prospects.csv'],['handover','Build_2_handover.json']]){
+          const url=await pane.locator('a[href*="/export/'+kind+'?"]').getAttribute('href')
+          const response=await page.request.get(local+url)
+          assert(response.ok() && response.headers()['cache-control'].includes('no-store'))
+          assert.deepEqual(await response.body(),fs.readFileSync('private/s4-final/'+file))
+          if(kind==='handover') assert.deepEqual((await response.json()).records,rows.slice(0,10))
+          assert.equal((await page.request.get(local+url.replace(/ranking=[^&]+/,'ranking=stale'))).status(),409)
+        }
+        await pane.locator('summary').first().click()
+        console.log('PASS portfolio, top ten, CSV, JSON, stale revision')
+      }
+      inventory=!!current.market
+      if(current.register){
+        assert.equal(current.register.length,current.verification?13:150)
+        if(current.verification){
+          assert(current.pilot.closed && current.pilot.reserved<=45)
+          for(const row of current.register){
+            await page.fill('#find',row.name)
+            await page.locator('#rows button').first().click()
+            const detail=await page.innerText('#detail')
+            assert(detail.includes(row.interpretation) && detail.includes(row.next))
+            assert(await page.locator('#body a[href^="https://"]').count()>0)
+            assert.equal(await page.locator('#body blockquote').count(),row.supporting.length)
+            await page.keyboard.press('Escape')
+          }
+          await page.fill('#find','')
+        }
+        assert.equal(await page.locator('#rows button').count(),8)
+        const link=await page.locator('#exports a').first().getAttribute('href')
+        const csv=await page.request.get(local+link)
+        assert(csv.ok() && (await csv.text()).includes('prior_priority'))
+      }
+      if(current.focus){
+        assert(current.pilot.closed && current.rows.length===6)
+        const href=await page.locator('#exports a').first().getAttribute('href')
+        const response=await page.request.get(local+href)
+        const csv=await response.text()
+        assert(response.ok() && response.headers()['cache-control'].includes('no-store'))
+        assert(csv.includes('evidence_review'))
+        for(const row of current.rows){
+          assert(csv.includes(row.domain) && row.document.briefing)
+          await page.fill('#find',row.name)
+          assert.equal(await page.locator('#rows button').count(),1)
+          await page.locator('#rows button').first().click()
+          await page.waitForSelector('#detail[open]')
+          assert.match(await page.innerText('#detail'),/Commercial evidence review/)
+          assert.match(await page.innerText('#detail'),/Score basis/)
+          const item=page.locator('#body details').first()
+          await item.locator('summary').click()
+          assert(await item.locator('blockquote').isVisible())
+          assert(await item.locator('a[href^="https://"]').count()>0)
+          await page.keyboard.press('Escape')
+        }
+        await page.fill('#find','')
+        const preview=current.history.find(h=>h.config.preview && h.config.target===50)
+        assert(preview)
+        await page.selectOption('#history',preview.id)
+        await page.waitForSelector('#exports a[href*="/export/inventory?"]',{state:'attached'})
+        await page.selectOption('#history',current.run.id)
+        await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===6)
+      }
+      if(inventory){
+        assert(current.pilot.closed && current.screening.length>0 && !current.rows.length)
+        const href=await page.locator('#exports a').getAttribute('href')
+        assert(href.includes('/export/inventory?'))
+        const csv=await page.request.get(local+href)
+        assert(csv.ok() && csv.headers()['cache-control'].includes('no-store'))
+        assert((await csv.text()).includes(current.screening[0].canonical))
+        await page.selectOption('#filter','B')
+        assert.match(await page.innerText('#rows'),/Promising/)
+        await page.selectOption('#filter','all')
+      }
+      assert((await page.innerText('#cost')).includes('Project · '+current.budget.measured+' reported'))
+    }
+    if(commercial && !pilot){
+      const review=page.locator('#evidenceReview')
+      if(await review.isVisible() && await review.getByRole('button',{name:'Accept fact'}).count()){
+        const pane=page.locator('#founder')
+        await pane.locator('summary').first().click()
+        await pane.screenshot({path:folder+'founder-simulation.png'})
+        await pane.locator('summary').first().click()
+        const response=page.waitForResponse(r=>r.url().endsWith('/assessment'))
+        await review.getByRole('button',{name:'Replay evidence'}).click()
+        assert.equal((await response).status(),200)
+        await review.getByText(/Edition 3 ·/).waitFor()
+        const before=await (await page.request.get(local+'/api/v1/research')).json()
+        const old=before.assessment.records[0]
+        await review.getByLabel('Decision reason').fill('Branch management appears beside the name on the corporate page.')
+        await review.locator('h2').click()
+        await review.screenshot({path:folder+'review-queue.png'})
+        await page.setViewportSize({width:390,height:844})
+        await page.waitForFunction(()=>document.getElementById('rail').getBoundingClientRect().right<=1)
+        await review.screenshot({path:folder+'review-phone.png',animations:'disabled'})
+        assert(await review.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+        await page.setViewportSize({width:1280,height:800})
+        await review.getByRole('button',{name:'Accept fact'}).press('Enter')
+        await review.getByText(/Edition 4 ·/).waitFor()
+        const after=await (await page.request.get(local+'/api/v1/research')).json()
+        const updated=after.assessment.records[0]
+        assert(updated.prospect.score>old.prospect.score && updated.assessment_ready && !old.assessment_ready)
+        assert.equal(after.assessment.history.length,4)
+        assert(!after.portfolio && await pane.isHidden())
+        await review.locator('summary').click()
+        await review.screenshot({path:folder+'review-accepted.png'})
+        const link=await page.locator('#exports a[href*="/export/assessment?"]').getAttribute('href')
+        const csv=await page.request.get(local+link)
+        assert.equal(csv.status(),200)
+        assert((await csv.text()).includes('Mia Sommer'))
+        await review.locator('summary').click()
+      }
+      await page.fill('#find','Demohaus')
+      await page.locator('#rows button').first().click()
+      const verified=page.locator('#body p').filter({hasText:'Gruppenleiter Verwaltung/Personal'}).first()
+      await verified.waitFor()
+      await verified.evaluate(e=>e.scrollIntoView({block:'center'}))
+      await page.screenshot({path:folder+'department.png'})
+      await page.keyboard.press('Escape')
+      await page.fill('#find','')
+      assert.match(await page.innerText('#progress'),/of 50 export ready/)
+      await page.locator('#downloads summary').click()
+      const ready=await page.getByRole('link',{name:'Export ready'}).getAttribute('href')
+      assert.equal((await page.request.get(local+ready)).status(),200)
+      await page.locator('#downloads summary').click()
+      assert.equal(await page.locator('#shortlist button').count(),2)
+      assert.match(await page.innerText('#researchNext'),/Beispielwerk/)
+      await page.locator('#researchNext button').focus()
+      await page.keyboard.press('Enter')
+      assert.match(await page.innerText('.plan-summary'),/Dry run · 0 spent/)
+      await page.locator('#body summary').filter({hasText:'Research plan'}).click()
+      assert.match(await page.innerText('#body'),/Lunch coverage/)
+      await page.keyboard.press('Escape')
+      const link=await page.locator('#exports a').first().getAttribute('href')
+      assert.equal((await page.request.get(local+link)).status(),200)
+      await page.locator('#settings details').last().locator('summary').click()
+      await page.fill('[name=weight_need]','0')
+      await page.fill('[name=weight_demand]','50')
+      await page.click('#rescore')
+      await page.waitForFunction(()=>document.querySelector('#weightStatus').textContent.includes('Preview'))
+      assert.notEqual(await page.locator('#exports a').first().getAttribute('href'),link)
+      assert.equal((await page.request.get(local+await page.locator('#exports a').first().getAttribute('href'))).status(),200)
+      await page.locator('#settings details').last().locator('summary').click()
+      await page.locator('#facets').locator('..').locator('summary').click()
+      await page.selectOption('#facets [name=Stage]','potential')
+      assert(await page.locator('#rows button').count()>=2)
+      await page.selectOption('#facets [name=Stage]','')
+      await page.selectOption('#sort','public')
+      await page.selectOption('#sort','priority')
+      await page.selectOption('#facets [name=Eligibility]','Excluded')
+      assert.equal(await page.locator('#rows button').count(),1)
+      await page.selectOption('#facets [name=Eligibility]','')
+      await page.locator('#facets').locator('..').locator('summary').click()
+      const art=await page.locator('.campaign svg').first().innerHTML()
+      await page.fill('input[name=city]','Leipzig')
+      await page.keyboard.press('Tab')
+      await page.waitForFunction(()=>document.querySelector('#rows').textContent.includes('Testwiese'))
+      assert(!(await page.innerText('#rows')).includes('Testlicht'))
+      assert.notEqual(await page.locator('.campaign svg').first().innerHTML(),art)
+      assert.equal((await page.request.get(local+link)).status(),409)
+      const scene=await page.locator('.campaign svg').first().innerHTML()
+      await page.selectOption('[name=persona]','Procurement')
+      await page.waitForFunction(()=>!document.querySelector('[name=persona]').disabled && !document.querySelector('#rows').textContent)
+      assert.equal(await page.locator('.campaign svg').first().innerHTML(),scene)
+      await page.selectOption('[name=persona]','Office Manager')
+      await page.waitForSelector('#rows button')
+      await page.fill('input[name=city]','Nuremberg')
+      await page.keyboard.press('Tab')
+      await page.waitForFunction(()=>document.querySelector('#rows').textContent.includes('Testlicht'))
+    }
     if (!pilot) {
       await page.route('**/api/v1/research*',async route=>{
         const response=await route.fetch()
@@ -47,6 +230,7 @@ async function run(){
       await page.selectOption('[name=persona]','Office Manager')
       await page.waitForFunction(()=>!document.querySelector('[name=persona]').disabled)
       await page.selectOption('#sort','size')
+      if(commercial) await page.selectOption('#sort','priority')
       assert.match(await page.innerText('#cost'),/1 cache hit$/)
     }
     for (const width of [1440,820,390]){
@@ -62,7 +246,21 @@ async function run(){
         await page.keyboard.press('Enter')
         await page.waitForSelector('#detail[open]')
         await page.waitForTimeout(450)
-        assert.match(await page.innerText('#detail'),/Research status/)
+        if(inventory){
+          assert.match(await page.innerText('#detail'),/Supporting sources/)
+          assert(await page.locator('#body a[href^="https://"]').count()>0)
+          assert(await page.locator('#body blockquote').count()>0)
+        }else assert.match(await page.innerText('#detail'),/Research status/)
+        if(commercial && !inventory){
+          assert.match(await page.innerText('#detail'),/Research (in)?complete/)
+          assert.match(await page.innerText('#detail'),/Authority (unconfirmed|documented)/)
+          if(!pilot){
+            await page.locator('#body h3').filter({hasText:'Prospect attractiveness'}).first().evaluate(e=>e.scrollIntoView({block:'start'}))
+            await page.screenshot({path:folder+'prospect'+width+'.png'})
+            await page.locator('#body h3').filter({hasText:'Commercial score'}).first().evaluate(e=>e.scrollIntoView({block:'start'}))
+            await page.screenshot({path:folder+'score'+width+'.png'})
+          }
+        }
         if(!pilot) await page.screenshot({path:folder+'detail'+width+'.png'})
         await page.keyboard.press('Escape')
         assert(!await page.locator('#detail').isVisible())
@@ -70,12 +268,14 @@ async function run(){
     }
     if(pilot){
       const initial=await (await page.request.get(local+'/api/v1/research')).json()
-      const historical=initial.history.find(h=>h.config.target===12)
+      const historical=initial.history.find(h=>h.config.target===12 && !h.config.commercial)
       assert(historical)
       if(initial.run.id!==historical.id){
         assert(initial.rows.every(r=>!r.qualified))
         await page.selectOption('#history',historical.id)
-        await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===8)
+        await page.waitForFunction(()=>document.querySelectorAll('#rows button').length===8 &&
+          document.querySelector('#filter').dataset.inventory!=='true' &&
+          document.querySelector('#page').textContent.endsWith('of 12'))
       }
       assert.equal(await page.locator('#rows button').count(),8)
       await page.click('#next')
@@ -83,10 +283,11 @@ async function run(){
       await page.selectOption('#filter','address')
       const response=await page.request.get(local+'/api/v1/research?run='+historical.id)
       const data=await response.json()
-      const addresses=data.rows.filter(r=>r.values.address).length
+      const addresses=data.rows.filter(r=>r.commercial.site).length
       assert.equal(data.synthetic,false)
       assert.equal(data.rows.length,12)
-      assert(addresses>=6)
+      assert(data.rows.filter(r=>r.values.address).length>=6)
+      assert(addresses>=1)
       assert.equal(await page.locator('#rows button').count(),Math.min(addresses,8))
       assert(data.rows.some(r=>r.values.professional))
       assert(data.rows.some(r=>r.values.lunch))
@@ -97,14 +298,16 @@ async function run(){
       await page.waitForSelector('#empty:visible')
       await page.reload()
       await page.waitForSelector('#rows button')
-      assert.equal(await page.locator('#rows button').count(),Math.min(initial.rows.length,8))
+      assert.equal(await page.locator('#rows button').count(),Math.min((initial.market?initial.screening:(initial.register||initial.rows)).length,8))
     }else{
-      assert.match(await page.innerText('#rows'),/Employer only/)
+      assert.match(await page.innerText('#rows'),commercial?/Strictly eligible/:/Employer only/)
+      if(commercial) await page.selectOption('#sort','score')
       await page.locator('#rows button').first().click()
-      assert.match(await page.innerText('#body'),/Supported lower bound/)
+      assert.match(await page.innerText('#body'),commercial?/Reported site total/:/Supported lower bound/)
       assert.match(await page.innerText('#body'),/Purchasing authority · Unconfirmed/)
       const field=page.locator('#body details').filter({has:page.locator('form')}).first()
       await field.locator('summary').click()
+      if(commercial) await field.locator('select').selectOption('confirm')
       await field.locator('input').fill('Synthetic source review')
       await field.locator('button').click()
       await page.getByText('Synthetic source review',{exact:false}).first().waitFor({state:'attached'})

@@ -3,7 +3,9 @@ import re
 from ..campaign import CITIES, ALIASES
 from .discovery import SUFFIX, brand, cities, geography, norm
 
-ROLE=(r"Personalabteilung|Leitung Facility Management|Head of Workplace Experience|Workplace Experience Manager|People Operations Manager|"
+ROLE=(r"Gruppenleiter(?:in)? (?:Verwaltung\s*/\s*)?Personal|Personalmanagement|Leitung Verwaltung|"
+      r"Leitung People (?:and|&) Culture|HRBP|Employee Experience Manager|Head of Employee Experience|People and Culture Manager|People & Culture Manager|"
+      r"Personalabteilung|Leitung Facility Management|Head of Workplace Experience|Workplace Experience Manager|People Operations Manager|"
       r"HR Business Partner|Personalreferent(?:in)?|Head of People Operations|People Operations|Human Resources Manager|"
       r"HR Manager|Office Management|Head of Facilities|Procurement Manager|Leiter(?:in)? Einkauf|Facility Management|"
       r"Finance Director|Leitung Finanzen|Leiter(?:in)? Finanzen|Head of Finance|Talent Acquisition Specialist|"
@@ -88,7 +90,12 @@ def professional(line,local,row,profile,cfg,put):
     matches=[explicit] if explicit else [responsibility] if responsibility else list(BUYER.finditer(line))
     for m in matches:
         role,name=(m[2],m[1]) if m is responsibility else (m[1] or m[4],m[2] or m[3])
-        if re.search(r"(?i)kontakt|stellen|team|werden|office manager|personalabteilung|impressum|register|manager|unternehmen|gmbh",name):
+        if cfg.commercial and re.match(r"\s+(?:der|des|of|bei)\s+[A-ZÄÖÜ]",line[m.end():]):
+            from .subjects import key
+            expected=key(profile.get("legal") or profile["name"])
+            if expected not in norm(line[m.end():m.end()+85].split(",")[0]):
+                continue
+        if re.search(r"(?i)kontakt|stellen|team|werden|office manager|personalabteilung|impressum|register|manager|unternehmen|gmbh|\b(?:office|group|gruppe|standort|branch)\b",name):
             continue
         roster=bool(re.search(r"/(team|people|management|about|ueber-uns|impressum|imprint|legal-notice|leadership)(/|$)",row["url"],re.I))
         office=bool(re.search(r"/(?:standorte|locations|offices)/",row["url"]) and local)
@@ -97,8 +104,8 @@ def professional(line,local,row,profile,cfg,put):
         if re.search(r"[,:]\s*"+PERSON+r"\b",line[m.end():]) or re.search(r"\b20\d\d\b",line):
             strong=False
         recruiter=bool(re.search("Talent Acquisition",role,re.I))
-        direct=bool(re.search(r"office|workplace|people|HR\b|personal|facility|büroleitung|beschaffung|einkauf|procurement|human resources",role,re.I))
-        direct=direct or bool(re.search("Einkauf|Facilities|Büroleitung",role,re.I))
+        direct=bool(re.search(r"office|workplace|people|employee experience|HR\b|personal|facility|büroleitung|beschaffung|einkauf|procurement|human resources",role,re.I))
+        direct=direct or bool(re.search("Einkauf|Facilities|Büroleitung|Verwaltung|HRBP",role,re.I))
         site_lead=office and role.startswith(("Geschäfts","Managing","Standort"))
         match=direct or site_lead or (local and "standort" in role.lower()) or (
                cfg.persona=="Managing Director" and role.startswith(("Geschäfts","Managing","CEO"))) or (

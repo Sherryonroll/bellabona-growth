@@ -86,7 +86,7 @@ def passages(raw):
     return output.strip(" •")
 
 
-def compact(data, endpoint):
+def compact(data, endpoint, *, directory=False):
     from .sources import canonical
     from .events import publication
     rows = []
@@ -96,9 +96,12 @@ def compact(data, endpoint):
             continue
         text = item.get("raw_content" if endpoint=="extract" else "content") or ""
         if endpoint=="extract":
-            text = passages(text)
+            if directory:
+                text=" • ".join(part for line in text[:95000].splitlines() if (part:=clean(line,5000)))[:48000]
+            else:
+                text = passages(text)
         rows.append(dict(url=url, title=clean(item.get("title") or urlsplit(url).hostname,150),
-                         text=clean(text,7200 if endpoint=="extract" else 850),
+                         text=clean(text,(48000 if directory else 7200) if endpoint=="extract" else 850),
                          published=clean(item.get("published_date"),40) or publication(text),
                          retrieved=datetime.now(timezone.utc).isoformat(), source=endpoint))
         org=item.get("hiringOrganization")
@@ -124,11 +127,12 @@ def reserve(job, endpoint, digest):
             return prev["response"]
         if prev and (prev["status"]!="limited" or prev["attempt"]>=3):
             raise Gap("Previous request unresolved or failed. No automatic replay.")
-        if budget["reserved"] >= budget["ceiling"]:
+        pilot = job["config"].get("commercial")
+        if not pilot and budget["reserved"] >= budget["ceiling"]:
             raise Gap("Research allowance reached. Evidence retained.")
         if (budget["wait"] or 0)>0:
             raise Retry(int(budget["wait"])+1)
-        if job["unit"] not in ("discover","extend"):
+        if not job.get("verification") and not job.get("workforce_first") and not job.get("market") and not job.get("focus") and job["unit"] not in ("discover","extend"):
             # Increment inside the same budget lock/transaction as the durable ticket.
             cap=job.get("ceiling",job["config"].get("standard_ceiling",2))
             result=db.execute("""update companies set profile=jsonb_set(profile,'{reserved}',
@@ -136,7 +140,26 @@ def reserve(job, endpoint, digest):
                 and coalesce((profile->>'reserved')::int,0)<%s""",(job["run"],job["unit"],cap))
             if not result.rowcount:
                 raise Gap("Company allowance reached. Evidence retained.")
-        db.execute("update budget set reserved=reserved+1,calls=calls+1")
+        if job.get("verification"):
+            from .verification import ticket
+            ticket(db,job,endpoint,digest)
+        elif job.get("workforce_first"):
+            from .workforce_first import ticket
+            ticket(db,job,endpoint,digest)
+        elif job.get("focus"):
+            from .focus import ticket
+            ticket(db,job,endpoint,digest)
+        elif job.get("market"):
+            from .market import ticket
+            ticket(db,job,endpoint,digest)
+        elif job.get("validation"):
+            from .validation import ticket
+            ticket(db,job)
+        elif pilot:
+            from .pilot import ticket
+            ticket(db,job["run"])
+        else:
+            db.execute("update budget set reserved=reserved+1,calls=calls+1")
         return db.execute("""insert into usage(run,digest,attempt,endpoint) values(%s,%s,%s,%s) returning id""",
                           (job["run"],digest,(prev["attempt"] if prev else 0)+1,endpoint)).fetchone()["id"]
 
@@ -159,6 +182,7 @@ class Tavily:
         self.valid_until = 0
         self.mutex = Lock()
         self.metered = metered
+        self.pilot_run = None
 
     def authorize(self):
         # Meter dispatches locally between account checks. One worker process owns both lanes.
@@ -196,6 +220,8 @@ class Tavily:
         if endpoint=="search":
             body = dict(query=" ".join(payload["query"].split())[:380], search_depth="basic",
                         max_results=10,auto_parameters=False,include_answer=False,include_raw_content=False)
+            if job.get("config",{}).get("commercial"):
+                body["country"]="germany"
         elif endpoint=="extract" and 1<=len(payload["urls"])<=5 and all(map(destination,payload["urls"])):
             body = dict(urls=sorted(set(payload["urls"])),extract_depth="basic",format="text",timeout=10)
             if payload.get("passage"):
@@ -205,6 +231,25 @@ class Tavily:
         body["include_usage"]=True
         encoded=json.dumps(body,sort_keys=True)
         digest=hashlib.sha256((encoded.casefold() if endpoint=="search" or not any("?" in u for u in body["urls"]) else encoded).encode()).hexdigest()
+        pilot=job.get("config",{}).get("commercial")
+        if job.get("verification"):
+            if not pilot or not self.metered or self.pilot_run!=job["run"]:
+                raise Gap("Invalid verification session")
+        elif job.get("workforce_first"):
+            from .workforce_first import permit
+            permit(self,job)
+        elif job.get("focus"):
+            from .focus import permit
+            permit(self,job)
+        elif job.get("market"):
+            from .market import permit
+            permit(self,job)
+        elif job.get("validation"):
+            from .validation import permit
+            permit(self,job)
+        elif pilot:
+            from .pilot import permit
+            permit(self,job)
         ticket=reserve(job,endpoint,digest)
         job["request_stats"]={"reserved":int(not isinstance(ticket,list)),"reported":None}
         if isinstance(ticket,list):
@@ -214,7 +259,8 @@ class Tavily:
         start=time.monotonic()
         try:
             try:
-                self.authorize()
+                if not pilot:
+                    self.authorize()
             except Retry as exc:
                 status,wait="limited",exc.wait
                 raise
@@ -240,8 +286,10 @@ class Tavily:
                 reported=(data.get("usage") or {}).get("credits")
                 if type(reported)==int and reported in (0,1):
                     cost=reported
+                if pilot and cost is None:
+                    raise Gap("Unexpected charge. Check usage before resuming.")
                 job["request_stats"]["reported"]=cost
-                rows=compact(data,endpoint)
+                rows=compact(data,endpoint,directory=bool(job.get("verification") or job.get("workforce_first") or job.get("market") or job.get("focus")))
                 status="ok"
                 return rows
         except (httpx.HTTPError,ValueError,KeyError,AttributeError,TypeError):
