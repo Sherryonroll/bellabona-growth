@@ -36,6 +36,8 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
     app.include_router(router)
     from .research.api import research
     app.include_router(research)
+    from .outreach.api import studio_router
+    app.include_router(studio_router(model))
     app.add_middleware(Boundary, settings=config, access=access)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
 
@@ -65,6 +67,12 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
             "campaign": session.campaign, "csrf": session.csrf, "cities": CITIES,
             "personas": PERSONAS, "scenarios": scenarios(session.campaign.city), "model": config.ollama_model,
         })
+
+    @app.get("/outreach")
+    async def outreach(request: Request) -> Response:
+        session = request.state.session
+        return templates.TemplateResponse(request, "outreach.html", {
+            "csrf": session.csrf, "campaign": session.campaign, "personas": PERSONAS})
 
     @app.get("/crm")
     async def crm(request: Request) -> Response:

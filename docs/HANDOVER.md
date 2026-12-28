@@ -1,6 +1,6 @@
 # Bella&Bona Growth OS handover
 
-**28 December 2026 · Build 4 public · Build 1 in progress.** S3 finalized on private main at `e06ad4b`. S4 commercial output and Build 2 handover await review. See section 20. Leave all workers off. See [commercial review and demo](commercial.md) and [progress](progress.md). Check current HEAD each session.
+**28 December 2026 · S4 finalized · S5 in review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
 
 Start with [AGENTS.md](../AGENTS.md), the top of [progress](progress.md), the relevant private playbook section and Git status. Read only modules needed for the task. Refresh this page after each completed build.
 
@@ -10,8 +10,8 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 
 | Build | Required outcome | State |
 |---|---|---|
-| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S3 finalized, S4 pilot in review, 50 still required |
-| 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | Planned |
+| 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S4 finalized, 28 workplaces, at least 22 short |
+| 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | S5 in review. Two draft sequences, eight held previews. Voice and booking pending |
 | 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Planned |
 | 4 | Public calculator showing value first, validated fictional name, company, work email and headcount, one CRM enquiry and automatic task | Deployed |
 
@@ -23,7 +23,7 @@ The static public calculator computes in-browser. Only intake requires hosted se
 
 ## 3. Verified Git milestones
 
-Private `Sherryonroll/bellabona-growth`, branch `main`. Remote and local main matched S3 at S4 start.
+Private `Sherryonroll/bellabona-growth`, branch `main`. Remote and local main matched S4 at S5 review.
 
 | Sprint | Commit | Result |
 |---|---|---|
@@ -33,6 +33,7 @@ Private `Sherryonroll/bellabona-growth`, branch `main`. Remote and local main ma
 | S2a | `e411e0299f6099441285e1ff3d8aaead0ae0ed5a` | Verified database TLS and packaging safeguards |
 | S2a | `f147817a15a928249eed5b7023d7cd0d35f92b2c` | Wrangler pin and deployed revision |
 | S3 | `e06ad4b25182bfe7e5cc994b09116d117bb77b66` | Evidence-backed discovery and recoverable research |
+| S4 | `bb63d283e43f50fee12906e864dfa9b6adfad30f` | Founder ranking, private portfolio and Build 2 handover |
 
 ## 4. Module map
 
@@ -228,7 +229,7 @@ Ledger unchanged at 100 snapshots, 281 reservations, 247 reported and 715 conser
 
 ## 20. Build 1 · final commercial review and Build 2 handover
 
-28 December 2026. S4 remains open on private main base `e06ad4b`. This section supersedes earlier counts. Await **FINALIZE S4**. A later sprint requires separate authorization. Start with [the offline walkthrough](build1-demo.md) and the original assessment under ignored reference material. Keep research, dispatch, models and external services off.
+28 December 2026. S4 finalized at `bb63d28`. This section supersedes earlier counts and review statuses. Start with [the offline walkthrough](build1-demo.md) and the original assessment under ignored reference material. Keep research, dispatch and external services off.
 
 The combined private founder review covers 159 consolidated labels. The 18 prior workplaces plus ten recovered from existing material yield 28 distinct supported workplaces, 22 short of 50 even before fit. Eight planning estimates, 15 public professionals, one reported staff canteen, four provisional potential customers, zero complete, zero assessment-ready, zero qualified. A staff benefit and a job listing cannot establish unmet demand. No verified current timing points. Saved evidence and supervised interpretation do not establish fresh unattended discovery yield.
 
@@ -236,4 +237,14 @@ The combined private founder review covers 159 consolidated labels. The 18 prior
 
 The 13-record campaign register and the consolidated founder shortlist have different scopes. Use **Founder shortlist** for the paired CSV and JSON. A changed assessment invalidates the published view until re-reviewed. The private workbook is a fixed review copy. The scoped publication, evidence corpus, scripts, gates and launches stay outside Git. See `private/s4-final/review.md`, `Inventory_audit.csv`, `Evidence.csv`, `snapshot.sha256`, `file-review.csv` and `baseline.zip`. The latter preserves the preceding 74-file review. Do not regenerate the baseline from the working tree.
 
-Checkpoint A closed after four of six reservations. The only approved history ends at 285 reservations, 250 reported credits and 711 conservative remaining against a protected floor of 708. No new spend or balance probe. Verify locally with `.\.venv\Scripts\python.exe -B -m app.research.ledger`. The read-only audit requires both private historical manifests and the closed receipt. A further allocation would require explicit approval and independent verification. Never reopen the verification worker.
+Checkpoint A closed after four of six reservations. The S4 history ends at 285 reservations, 250 reported credits and 711 conservative remaining against a protected floor of 708. The later offline ledger recheck timed out and the elevated retry was denied. Do not retry under S5. No new spend, balance probe or worker activation.
+
+## 21. Build 2 · S5 Outreach Studio
+
+The [operator guide](outreach.md) covers private launch, a two-minute demonstration, model fallback and staging tests. Use the private research launcher on 8768. The app reads the scoped founder portfolio through the reader role and checks the paired S4 handover, reviewed rows, top ten, evidence and holds. The original holds remain binding. The S5 assessment exception permits clearly labelled previews only when workplace evidence is sufficient. Missing evidence prevents generation.
+
+The local `bb_s5` and `bb_s5_stage` databases store append-only events with workspace and campaign policies. Reviewed templates are the default. Optional local inference compares two opening questions in both orders. A tie or disagreement uses reviewed copy. The source matcher prioritises meal and attendance evidence over site identity. Source limits stay visible in the editor. Code renders the copy, joins the reviewed recipient, checks edits and controls approval. Unrecognised wording fails closed. Switching personas retains saved branches, invalidates the approval and requires fresh review. The private export contract is `build2.outreach.v2`. Each email defaults to German followed by English in a single message. LinkedIn defaults to German with an English alternative. Either edit marks the pair for checking. Validate or regenerate the counterpart before simulation approval. Channel mode changes invalidate approval. Older versions stay in storage. No sending interface exists.
+
+Saved Office Manager assessment in ignored `private/s5/` contains 30 emails and 30 LinkedIn messages. Twelve messages are reviewable and 48 are previews on research hold. Neither commercial readiness nor qualification has changed. No actual company sequence has human approval. Synthetic staging exercised decisions and concurrency. The local browser fixture is synthetic. See [progress](progress.md) for measured checks and limitations.
+
+The V3 review preserves the preceding 26 files, all original language variants and the earlier archive under ignored `private/s5/review-70f236e4.zip`. The private folder also contains a script-free HTML preview of the ten sequences. The founder ZIP has five files. Editorial analysis, persona examples, rehearsal timings and screenshots stay separate. Use the updated guide for the synthetic demo. S5 awaits explicit `FINALIZE S5` on the verified S4 base. S6 requires separate authorization for a consented English role-play. No voice, calendar or booking changes were made here.

@@ -1,13 +1,22 @@
 # Sprint progress
 
-**Current status · 28 December 2026** — S0 through S3 finalized. Build 4 is [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S4 remains open at [final commercial output review](build1-demo.md). See [handover](HANDOVER.md) for the restart checklist.
+**Current status · 28 December 2026** — S0 through S4 finalized. [S4 on private main](https://github.com/Sherryonroll/bellabona-growth/commit/bb63d283e43f50fee12906e864dfa9b6adfad30f) supersedes the older review notes. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S5 is in review. See [handover](HANDOVER.md).
+
+## FIX S5 V3 · Bilingual Outreach Studio · replacement review pending
+
+- [Private operator guide and narration](outreach.md). Verified S4 import, three output modes for email, single-language LinkedIn variants, English and German editing, explicit translation checks, versioned decisions, scoped PostgreSQL storage, preview, clipboard and nine-sheet private workbook.
+- Ten workplaces, 30 bilingual emails and 30 LinkedIn drafts in both languages. Twelve messages are eligible for review. Eight holds block approval for 48 previews. Zero real approvals or qualified leads. No changes to the S4 corpus or research budget.
+- Four pinned local writing guides informed the copy and private audit. No external humanization or detection. Messages with a question fell from 60 to 27 per language in the replacement. No identical question repeats within a language. Normalised same-step mean similarity is 0.376 in German and 0.380 in English. No pair reached the 0.80 review threshold.
+- A 56-call local comparison found order sensitivity. Direct 4B selection retained six of twelve winners. Independent 4B scores had one decisive stable winner, six reversals and five cases with a tie. The limited 8B test had one stable winner in four cases. Use reviewed templates by default. Ten final sequences took 1.512 seconds including storage and readback with no model requests. Manual AI selection requires agreement between two orders.
+- 425 Python and seven Node intake tests passed. Staging verified replay, conflicting edits, rollback, scoped access, bilingual approval invalidation, held denial and interrupted batch recovery. Browser checks at 390, 768, 1024 and 1440 pixels included clipboard parity, translation states, keyboard operation and review recovery. The synthetic timing was 4.384 seconds with two live generation actions, both using fallback. Human narration and native Excel printing remain unmeasured.
+- The private API, nine-sheet submission workbook, comparison workbook, CSV and structured JSON matched. The private HTML reader passed mobile and desktop checks without external requests. No hosted writes, research worker, blocked ledger retry, new model, deployment, actual voice or bookings. Stop for explicit S5 review. S6 requires a separate decision.
 
 ## FIX S4 FINAL · Founder review and Build 2 handover
 
 - Retained-only audit of all 159 labels. Supported workplaces rose from 18 to 28, estimates from four to eight, public roles from eight to 15 and provisional customers from three to four. One site reported a staff canteen. Zero complete, assessment-ready or qualified. The 50-company requirement remains unmet.
 - Private seven-sheet workbook, scoped founder dashboard, ranked CSV, draft-only JSON and separate holds. Ten priorities include two draft candidates. Eight need further work. Saved recruitment and move examples earn zero current points. Synthetic tests isolate the two detectors and timing cap.
 - Closed ledger verified offline through the separately recorded Checkpoint A extension. 285 reservations, 250 reported credits, 711 conservative remaining and a 708 floor. No new requests. A missing, altered or unauthorized ticket fails reconciliation.
-- 380 Python and seven Node tests passed. Four disposable local database suites, authenticated browser checks, scoped CSV and JSON comparisons, saved workbook verification and synthetic review screenshots passed. No fresh search, hosted inference, outreach, deployment or staging in Git. [Demo and operator steps](build1-demo.md). Await FINALIZE S4.
+- 380 Python and seven Node tests passed. Four disposable local database suites, authenticated browser checks, scoped CSV and JSON comparisons, saved workbook verification and synthetic review screenshots passed. No fresh search, hosted inference, outreach or deployment. [Demo and operator steps](build1-demo.md). Finalized at `bb63d28`.
 
 ## FIX S4 · Final extraction and assessment alignment review
 

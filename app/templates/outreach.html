@@ -1,0 +1,122 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}"><meta name="theme-color" content="#163d32">
+<title>Outreach Studio · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+<link rel="preload" href="/static/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+{% for style in ['base','dashboard','outreach'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
+<script type="module" src="/static/js/outreach.js"></script></head>
+<body><a class="skip" href="#main">Skip to studio</a>
+{% set prefix="/" %}{% set outreach_page=true %}{% include "rail.html" %}
+<div class="workspace"><header>
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>Outreach Studio</strong><span class="compact-brand">Bella&amp;Bona</span>
+<div class="conditions"><span class="simulation">{{ icon('flask',16) }}Private · drafts only</span></div></header>
+<main id="main" tabindex="-1" data-city="{{ campaign.city }}" data-revision="{{ campaign.revision }}">
+<div class="banner">
+  <div><h1>{{ campaign.city }}<small>Outreach Studio</small></h1>
+    <div class="tools">
+      <label class="picker">{{ icon('brief',16) }}<select id="buyer" aria-label="Target persona">
+      {% for p in personas %}<option {{ 'selected' if campaign.persona==p }}>{{ p }}</option>{% endfor %}
+      </select>{{ icon('down',16) }}</label>
+      <button id="load" class="secondary">Import shortlist</button>
+      <button id="export" disabled>Private export</button>
+    </div>
+  </div>
+  {% include "skyline.html" %}
+</div>
+<div class="feedback"><span id="feedback" role="status">Checking the founder portfolio…</span>
+<button id="stop" hidden class="secondary">Pause after this company</button><span id="error" role="alert"></span></div>
+<div id="studio" hidden>
+  <div id="metrics" aria-label="Coverage"></div>
+  <div class="desk">
+    <section class="queue">
+      <h2>Ranked companies</h2>
+      <label class="offline"><input type="checkbox" id="eligible"> Reviewable only</label>
+      <label class="picker" id="compactList"><select id="jump" aria-label="Company"></select>{{ icon('down',16) }}</label>
+      <div id="companies"></div>
+      <button class="secondary" id="batch">Generate missing</button>
+    </section>
+    <section class="editor">
+      <div class="tools"><span class="tag" id="mode"></span><span id="status"></span></div>
+      <h2 id="company"></h2>
+      <p id="topic" lang="de"></p>
+      <p id="gate"></p>
+      <button id="options" class="secondary" aria-expanded="false" aria-controls="create">Generation options {{ icon('down',16) }}</button>
+      <div class="tools" id="create">
+        <label class="picker wide"><select id="method" aria-label="Generation method">
+          <option value="offline">Reviewed offline templates</option><option value="ai">Local AI assisted</option><option value="saved">Saved replay</option>
+        </select>{{ icon('down',16) }}</label>
+        <button id="generate" class="secondary">Generate sequence</button>
+      </div>
+      <div id="draft" hidden>
+        <div class="channels" role="group" aria-label="Channel">
+          <button id="email">Email</button><button id="linkedin">LinkedIn</button>
+          <label class="picker wide"><select id="languageMode" aria-label="Language for this channel">
+            <option value="both">German + English</option><option value="de">German only</option><option value="en">English only</option>
+          </select>{{ icon('down',16) }}</label>
+        </div>
+        <div id="timeline" role="group" aria-label="Sequence steps"></div>
+        <div id="views" class="tools" role="group" aria-label="Workspace view">
+          <button id="compose">Compose</button><button id="preview">Preview</button><button id="evidence">Evidence</button>
+        </div>
+        <div id="stepMethod"></div>
+        <div id="reading">
+          <div class="tools envelope"><strong id="recipient"></strong><small>Private draft</small></div>
+          <h3 id="mailSubject"></h3>
+          <div id="letter"></div>
+          <div class="tools" id="copiesBar">
+            <button id="copy">Copy complete email</button><button class="secondary" id="copyDe">Copy DE</button>
+            <button class="secondary" id="copyEn">Copy EN</button>
+          </div>
+          <p role="status" id="copyResult"></p>
+        </div>
+        <div id="writing" hidden>
+          <div class="tools" id="languages"><button id="de">Deutsch</button><button id="en">English</button><small id="count"></small></div>
+          <label id="titleLabel">Subject<textarea id="subject" rows="1" maxlength="180" autocomplete="off"></textarea></label>
+          <label id="draftLabel" for="body">Message</label><textarea id="body" rows="6" maxlength="1800" autocomplete="off"></textarea>
+          <div class="tools translations">
+            <button class="secondary" id="translate">Regenerate translation</button>
+            <button class="secondary" id="validate">Validate pair</button>
+          </div>
+          <details><summary>Editing rules</summary>
+            <p>Edit either language and save it before switching. Try “Guten Morgen,” or “Good morning,”. Validate the pair to keep both versions. Regeneration replaces the other language after confirmation. Unfamiliar wording needs editorial review.</p>
+          </details>
+        </div>
+        <div id="evidenceView" hidden></div>
+        <p id="warnings" role="status"></p>
+        <div class="tools reviewTools">
+          <button id="save">Save edit</button><button class="secondary" id="one">Regenerate step</button>
+          <button class="secondary" id="history">Versions</button><button id="all">Review all six</button>
+        </div>
+      </div>
+    </section>
+    <section class="intel" id="intel">
+      <h2>{{ icon('search',18) }} Why this message</h2>
+      <div id="facts"></div>
+      <details id="sources"><summary>Supporting sources</summary><div id="refs"></div></details>
+      <details><summary>Workplace &amp; research limits</summary><div id="limits"></div></details>
+      <details><summary>Hypotheses &amp; objections</summary><div id="ideas"></div></details>
+    </section>
+  </div>
+</div>
+</main></div>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="heading"><h2 id="reviewTitle">Review sequence</h2><button class="secondary" id="close">Close</button></div>
+  <p id="summary"></p><div id="copies"></div>
+  <div id="decision">
+    <p id="context"></p>
+    <label>Review comment<textarea id="comment" rows="2" maxlength="500"></textarea></label>
+    <p id="reviewError" role="alert"></p>
+    <p id="rule"></p>
+    <div class="tools">
+      <button id="approve">Approve for simulation</button>
+      <button class="secondary" id="request">Request changes</button>
+      <button class="secondary" id="reject">Reject</button>
+      <button class="secondary" id="reviewAction">Needs review</button>
+    </div>
+  </div>
+</dialog>
+</body></html>
