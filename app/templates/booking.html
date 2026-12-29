@@ -1,0 +1,46 @@
+<section class="s7" id="s7" data-mode="{{ 'practice' if practice else 'assessment' }}">
+  <p id="notice" role="status"></p>
+  <article id="caseView" tabindex="-1"></article>
+  <div id="planner" class="planGrid">
+    {% if practice %}
+    <div class="panel setup">
+      <h2>{{ icon('brief') }} Fictional role-play</h2>
+      <h3>Lindenwerk Demo GmbH</h3>
+      <label>Buyer role<select id="role">
+        {% for role in ["Office Manager","HR Manager","Finance Manager","Facilities Manager","Managing Director"] %}<option>{{ role }}</option>{% endfor %}
+      </select></label>
+      <label>Conversation outcome<select id="example">
+        <option value="Tasting">Tasting · Canteen first</option>
+        <option value="Demo">Demo · Pricing first</option>
+        <option value="Interested">Interested · No appointment</option>
+        <option value="Incomplete">Tasting interest · Date missing</option>
+        <option value="Pricing">Pricing concern</option>
+        <option value="Discovery">Canteen gap · Explore further</option>
+        <option value="Covered">Canteen · All shifts covered</option>
+        <option value="Verification">Ambiguous times · Verify</option>
+        <option value="Declined">Declined · Close opportunity</option>
+        <option value="Completed">Conversation completed</option>
+      </select></label>
+      <p>Run a scripted exchange, then check the evidence before saving to the private CRM.</p>
+    </div>
+    {% endif %}
+    <div class="panel calendar" id="calendar">
+      <div class="heading"><h2>Test calendar</h2><button class="secondary" id="reloadSlots">Refresh times</button></div>
+      <p>30 minutes · Europe/Berlin · Checked by Growth OS</p>
+      {% if not practice %}
+      <label>Appointment type<select id="example"><option>Tasting</option><option>Demo</option></select></label>
+      {% endif %}
+      <h3>Choose a day</h3><div id="dates"></div>
+      <h3 id="timesTitle">Available times</h3><div id="times"></div>
+      <small>Crossed-out times are unavailable. Selecting a time does not reserve it.</small>
+      {% if not practice %}<div id="selection" aria-live="polite"></div>{% endif %}
+    </div>
+    {% if practice %}
+    <div class="panel run7">
+      <div id="selection" aria-live="polite"></div>
+      <button id="generate" disabled>Run synthetic conversation</button>
+      <a class="s7link" href="/crm?view=voice">View voice simulations</a>
+    </div>
+    {% endif %}
+  </div>
+</section>

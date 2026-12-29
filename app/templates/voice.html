@@ -7,7 +7,11 @@
 <link rel="icon" href="/static/assets/mark.svg">
 <link rel="preload" href="/static/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
 {% for style in ['base','dashboard','voice'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
-<script type="module" src="/static/js/voice.js"></script></head>
+{% set scheduler = request.app.state.booking if request.state.session.booking_scope is defined else none %}
+{% set practice = scheduler and scheduler.practice %}
+{% if scheduler %}<link rel="stylesheet" href="/static/css/booking.css">
+<script type="module" src="/static/js/booking.js"></script>{% endif %}
+{% if not practice %}<script type="module" src="/static/js/voice.js"></script>{% endif %}</head>
 <body><a class="skip" href="#main">Skip to Voice Studio</a>
 {% set prefix="/" %}{% set voice_page=true %}{% include "rail.html" %}
 <div class="workspace"><header>
@@ -18,11 +22,18 @@
 <div class="campaign">
   <div class="scope">
     <h1>Voice Studio</h1>
+    {% if practice %}
+    <p>Rehearse a lunch conversation and review the result.</p>
+    <span class="private">{{ icon('shield',16) }} Synthetic rehearsal · No microphone or live call</span>
+    {% else %}
     <p>Prepare a fictional lunch qualification call with Emma.</p>
     <span class="private">{{ icon('shield',16) }} Private workspace · <span id="mode">Live testing disabled</span></span>
+    {% endif %}
   </div>
   {% include "skyline.html" %}
 </div>
+{% if scheduler %}{% include "booking.html" %}{% endif %}
+{% if not practice %}
 <p role="alert" id="error"></p>
 <section class="panel openSaved" id="openSaved" hidden>
   <label for="savedCode">One-use code from the private review console</label>
@@ -118,4 +129,5 @@
   <p id="detail"></p>
   <ul id="issues"></ul>
 </section>
+{% endif %}
 </main></div></body></html>

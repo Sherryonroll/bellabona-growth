@@ -389,6 +389,7 @@ async function collect(ticket) {
         e.price && 'Price · turn ' + e.price, e.refused && 'Refusal · turn ' + e.refused,
         e.tasting && 'Tasting mentioned', e.demo && 'Demo mentioned'].filter(Boolean).join(' · '))
       display('callStatus','Simulation ended. Human review required. No booking was made.')
+      if (el('s7')) window.dispatchEvent(new CustomEvent('booking-review',{detail:ticket}))
       if (result.recording_available) {
         el('listen').hidden = false
         if (!playback) await loadAudio()
@@ -410,10 +411,12 @@ async function discard() {
   if (!ticket) return
   stop()
   clearReview()
+  window.dispatchEvent(new Event('booking-discard'))
   display('callStatus','Capture stopped. Retell retains its copy according to the agent settings.')
   display('capture','Stopped')
   try {
     await request('/discard',{review:ticket})
+    window.dispatchEvent(new Event('booking-removed'))
     display('outcome','Local copy deleted. Delete any downloads separately.')
   } catch { display('error','Could not verify local deletion. Check the private archive.') }
 }

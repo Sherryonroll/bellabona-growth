@@ -7,9 +7,9 @@ from .core import ROOT, Settings
 from .main import create_app
 
 
-def main(*, voice=None) -> None:
+def main(*, voice=None, booking=None) -> None:
     config = Settings()
-    app = create_app(config, voice=voice)
+    app = create_app(config, voice=voice, booking=booking)
     directory = ROOT.parent / "private"
     directory.mkdir(exist_ok=True)
     suffix = "" if config.port == 8765 else f"-{config.port}"
@@ -29,9 +29,15 @@ def main(*, voice=None) -> None:
     if (PRIVATE / "operator").exists():
         pilot.write_text(file.read_text(encoding="utf-8").replace(
             app.state.access.launch, app.state.access.pilot), encoding="utf-8")
-    if pilot.exists():
-        print(f"Saved research workspace - open private/{pilot.name} then Lead Intelligence.", flush=True)
-    print(f"Growth OS on {config.origin} - open private/{file.name} to sign in.", flush=True)
+    if app.state.booking:
+        if pilot.exists():
+            print(f"Open private/{pilot.name} then Voice Studio. Test calendar only.", flush=True)
+        else:
+            print("Private operator identity unavailable. Booking is locked.", flush=True)
+    else:
+        if pilot.exists():
+            print(f"Saved research workspace - open private/{pilot.name} then Lead Intelligence.", flush=True)
+        print(f"Growth OS on {config.origin} - open private/{file.name} to sign in.", flush=True)
     try:
         uvicorn.Server(server).run(sockets=[socket])
     except KeyboardInterrupt:

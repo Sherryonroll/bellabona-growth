@@ -1,15 +1,21 @@
 # Bella&Bona Growth OS handover
 
-**29 December 2026 · S5 finalized at ebf9e6c · S6 open.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
+**29 December 2026 · S6 finalized at 42f09b7 · S7 awaiting review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
 
-**Sprint 6 awaits final review.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2, Willa and Tell-1 unchanged on draft V0. Both failed starts and the completed role-play are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Leave Sprint 7 closed.
+**Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2, Willa and Tell-1 unchanged on draft V0. Both failed starts and the completed role-play are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
 
-## Sprint 7 handover for later authorization
+## Sprint 7 · Booking and commercial CRM
+
+Use the [private rehearsal guide](booking.md) for the synthetic launcher, founder walkthrough, safety limits and separately authorized future live script. Two new isolated databases, `bb_s7` and `bb_s7_stage`, share the existing loopback PostgreSQL service. No hosted schema changes. The dedicated launcher uses a stable pilot campaign, a local test calendar and a separate Voice simulations view in CRM & Enquiries. Switching campaign or persona invalidates approval access. The ordinary and saved-only servers cannot book.
+
+The server checks evidence, session, approval and availability. One transaction saves a simulated appointment when eligible, the reviewed outcome, summary, internal task when appropriate, activity and original-key receipt. Verify the persisted result before displaying success. A conversation may be reviewed without booking. Only Growth OS can inspect slots and verify the booking. Emma has no calendar tool.
+
+### Conversation evidence boundary
 
 - Read `Outcome` in `app/voice/studio.py` (`build2.voice.outcome.v2`). Bind the workspace, campaign, call and current operator session on the server. Preserve origin, simulation, consent, version, duration, cost, commercial facts, evidence and review flags. `POST /api/v1/voice/finish` returns the review with numbered final turns. Evidence uses one-based turn references. Never substitute transient captions or trust browser-supplied facts.
 - Keep `review_state=requires_human_review`, `booking=none` and `qualified=false` for this outcome. The genuine simulation demonstrated a canteen objection and acceptance of a tasting. The year is missing. Do not infer it or convert this saved exchange into a booking. Demonstrate the price objection during the final integrated rehearsal after Sprint 7, subject to separate live approval.
 - Check recording availability and consent. Use the authenticated, session-scoped `POST /api/v1/voice/recording` with the review reference. Keep signed URLs server-side. The local `--review` launcher reopens the encrypted archive without provider access. Respect withdrawal and missing evidence. Never copy recording bytes or credentials into the CRM.
-- Future test bookings require a fresh availability check, a full readback of type, date including year and Berlin time, then explicit agreement. A correction invalidates stale playback and confirmation. Stop on refusal. Recheck conflicts and write the test booking, CRM status, summary and next step atomically. Resolve interrupted writes with the original request key before announcing success. No real calendar, contact or lead credit.
+- Test bookings require a fresh availability check, a full readback of type, date including year and Berlin time, then explicit agreement. A correction invalidates confirmation. Verify provider playback interruption in a separately authorized live rehearsal. Stop on refusal. Recheck conflicts and write the test booking, CRM status, summary and next step atomically. Resolve interrupted writes with the original request key before announcing success. No real calendar, contact or lead credit.
 
 Start with [AGENTS.md](../AGENTS.md), the top of [progress](progress.md), the relevant private playbook section and Git status. Read only modules needed for the task. Refresh this page after each completed build.
 

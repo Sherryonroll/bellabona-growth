@@ -17,7 +17,7 @@ from .intelligence import Intelligence
 from .ollama import Ollama
 
 
-def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None, booking=None) -> FastAPI:
     config = settings or Settings()
     model = provider or Ollama(config)
     service = Intelligence(model)
@@ -45,6 +45,13 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
     app.include_router(studio_router(model))
     from .voice.studio import Studio, voice_router
     studio = voice or Studio()
+    if studio.hosted and studio.origin == "live":
+        from .booking.routes import Booking
+        booking = Booking(practice=False)
+    app.state.booking = booking
+    if booking:
+        access.booking = booking
+        app.include_router(booking.router(studio))
     app.include_router(voice_router(templates, studio))
     app.add_middleware(Boundary, settings=config, access=access, voice=studio)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))

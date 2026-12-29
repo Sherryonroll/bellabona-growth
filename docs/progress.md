@@ -1,8 +1,19 @@
 # Sprint progress
 
-**Current status · 29 December 2026** — S0 through [S5](https://github.com/Sherryonroll/bellabona-growth/commit/ebf9e6cc76d821bf1c0593114f43e0ac557173b8) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S6 is open. See [handover](HANDOVER.md).
+**Current status · 29 December 2026** — S0 through [S6](https://github.com/Sherryonroll/bellabona-growth/commit/42f09b74ed63378e9804cffac8de94f1b99ff2a9) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7 awaits review. See [handover](HANDOVER.md).
 
-## S6 · Voice Studio · Final review pending
+## S7 · Simulated booking and commercial CRM · Replacement review pending
+
+- **CRM appointment visibility.** Booked rows show the Berlin appointment date, time and type above the company, persona and commercial status. Creation time is secondary. Upcoming appointments filters before pagination, earliest first. The selected review stays open during refresh. A brief notice identifies new arrivals.
+- Reproduced two otherwise matching tastings at 09:00 and 09:30 with synthetic staging data. Chromium in a US time zone verified Berlin display, keyboard selection, two-tab arrival, filtering, restart and four layouts. PostgreSQL checks excluded past, withdrawn, unbooked and out-of-scope records. No schema migration or changes to operator appointments.
+
+- [Operator and founder guide](booking.md). The offline rehearsal uses the existing FastAPI console and isolated local PostgreSQL. The operator and stage each have six protected tables. The planner, inbound CRM and S5 holds are unchanged.
+- Verified scripted tasting and demo outcomes in both objection orders. Current facts, corrections, unknowns, responses and commercial hypotheses remain distinct. Human approval writes one CRM outcome, summary, appropriate internal task, audit and receipt with any appointment. Tested eight outcomes without bookings. Decline and complete canteen coverage created no follow-up task.
+- Staging verified slot contention, stale and altered commands, expiry, consent withdrawal, rollback after the task write, lost reply, blocked resubmission, restart recovery and isolated scopes. A temporary synthetic archive validated the S6 handoff and session-gated recording. The genuine S6 archive and settled receipt matched the private audit. No historical booking.
+- 615 Python tests and 7 Node tests passed. Both credential shells, mocked voice browser checks, 24 desktop rail scans and 12 drawer checks passed. Chromium verified 1440, short 1024, 768 and 390 layouts, two-tab refresh, a competing selection and persistence after restarting with new authentication. Checked the bilingual planner locally and inbound empty state with an intercepted response. No hosted tests or writes to previous sprint databases.
+- No new voice call, microphone use, external inference, research spending or deployment. Emma V2, Willa and Tell-1 stay unchanged. Genuine combined objections, explicit year, readback, correction timing and booking remain for separate rehearsal authorization. Synthetic results cannot establish unseen extraction quality or measured live performance. No independent agent calendar query. Build 2 remains assessment-incomplete.
+
+## S6 · Voice Studio · Finalized
 
 - [Operator guide](voice.md). Final read-only configuration matched Emma V2, draft V0. The browser and server use 238 seconds. Scenario approval binds five supported fictional roles to the current campaign and configuration. The ordinary server stays locked.
 - Both isolated PostgreSQL ledgers support atomic time and money reservations. A seventh four-minute attempt was refused and the 26-minute boundary held across restarts. A $1 local allowance per start covers a conservative context scenario. Verify provider billing separately.

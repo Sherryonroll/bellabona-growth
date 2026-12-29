@@ -22,6 +22,7 @@ class Access:
         self.launch = secrets.token_urlsafe(32)
         self.pilot = secrets.token_urlsafe(32)
         self.sessions: dict[str, Session] = {}
+        self.booking = None
 
     def sign_in(self, token: str) -> Response:
         pilot = secrets.compare_digest(token.encode(), self.pilot.encode())
@@ -35,6 +36,8 @@ class Access:
         if pilot:
             from .research.store import PRIVATE
             self.sessions[key].workspace = (PRIVATE / "operator").read_text().strip()
+            if self.booking:
+                self.booking.bind(self.sessions[key])
         # A same-origin navigation after the file POST allows a Strict cookie.
         response = Response('<!doctype html><meta http-equiv="refresh" content="0;url=/">'
                             '<a href="/">Open dashboard</a>', media_type="text/html")

@@ -497,6 +497,19 @@ def voice_router(templates, studio):
             item.discard()
             if studio.active == body.review:
                 studio.active = None
+            booking = request.app.state.booking
+            if item.archive:
+                from ..booking.routes import campaign_for
+                from ..booking.storage import digest, Store
+                scope = item.archive.scope
+                # A saved S7 review can also revoke its linked record. Older S6 runs stay separate.
+                store = booking.store if booking else None
+                if not store and scope["campaign"] == campaign_for(scope["workspace"], "bb_s7"):
+                    from ..booking.calendar import Calendar
+                    store = Store(Calendar())
+                if store and scope["campaign"] == campaign_for(scope["workspace"], store.name):
+                    await asyncio.to_thread(store.withdraw, (scope["workspace"],scope["campaign"]),
+                                            source=digest(scope))
             return {"local_deleted":True}
 
     @router.post("/api/v1/voice/recording")
