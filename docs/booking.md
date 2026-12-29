@@ -2,6 +2,28 @@
 
 All people, outcomes and appointments in the rehearsal are fictional. Nothing sends, calls, invites or qualifies a real lead. The scripted exchange is a synthetic fixture. It does not run Emma. The historical voice assessment is separate and remains read-only.
 
+## Saved review amendments · S7.2
+
+The existing saved decision stays in force until a separate amendment is approved. A practice case belongs to its original browser session. For an offline demonstration choose **Tasting · Review a transcription error**, select a free test time and save without booking. Open the same record in **CRM & Enquiries → Voice simulations**. Choose **Review and amend**. Use the script in place of audio only for the explicitly labelled synthetic example.
+
+### Recorded assessments
+
+Only after separate operational authorization, confirm the local operator and paired database are present. The following commands add the amendment table to the existing local database and start the offline amendment launcher. They must not be used to replace a missing workspace. For isolated tests use `tools.booking_db --stage` instead.
+
+```powershell
+$env:GROWTH_PORT = '8770'
+.\.venv\Scripts\python.exe -B -m tools.booking_db
+.\.venv\Scripts\python.exe -B -m app.voice.live --amend
+```
+
+1. Select the matching local recording by number. Open `private/open-research-8770.html` in an isolated browser. In Voice Studio enter the one-use console code within ten minutes and choose **Open saved conversation**. Keep the code private. No live adapter is enabled. The ordinary `--review` launcher cannot authorize amendments.
+2. In the same browser session open **CRM & Enquiries → Voice simulations**. Match the original reviewed conversation. Choose **Review and amend**. A new ten-minute window starts. Load the private recording, inspect the original extraction, previous decisions, buyer corrections and complete transcript. Use each timestamp to play the relevant segment. Compare both voices, especially the request, full readback and complete answer.
+3. Accept only interpretations supported by audio. No free-text edit supplies a year, date, time or agreement. Confirm the full revised commercial view, including estimates and any values reverting to unknown. Corrections can only use the listed evidence. If a necessary interpretation is unavailable, stop and retain the saved decision.
+4. Choose **Check revised outcome**. If separately authorized to recover a booking, verify one future, free half-hour cell, a complete matching weekday, date, four-digit year, Berlin time, appointment type and clear uninterrupted agreement. Select **Include this simulated booking** and check the revised outcome again. A refusal, conditional answer, alternative, missing evidence, slot conflict or expiry must never be overridden.
+5. Explain the reason without identifying details. Attest to listening. Check the fresh approval box only after reviewing the exact preview. **Approve revision** commits the amendment and any booking together. Verify the same case, revision history, booking reference when applicable, CRM status and internal next action. No invitations are sent. After a lost response check the existing receipt and record before any further action. Never recreate the conversation to retry.
+
+The original encrypted decision and original task remain historical. CRM details and search project the newest approved revision as the current outcome and action. The case and slot stay unique. Revisions identify the authenticated operator session pseudonymously and preserve previous values, evidence positions and the decision fingerprint. Withdrawal removes linked revisions under the existing consent controls. Booked and declined outcomes cannot be recovered through this path. A loaded audio file and reviewer attestation cannot independently prove careful listening.
+
 ## Open the offline demonstration
 
 Use the existing Windows operator account, project environment and Docker Desktop. In a PowerShell console at the repository root, run
@@ -44,7 +66,7 @@ In the authorized assessment view, use **Open CRM** to keep Voice simulations in
 
 The readback checklist uses provisional captions. With no captions it is a reminder. A mark cannot prove hearing, agreement, availability or persistence. After settlement check each final field and any unresolved issues. Distinguish assent to incomplete speech from booking proof. Listen to both speakers. If the readback or response was interrupted, corrected, conditional or ambiguous, require a fresh complete exchange. Do not book if unsure.
 
-Compare total staff, typical attendance, current usage and future demand separately. Quantities can be estimates. Verify supplier, preferences, cost concerns, interest and objections directly against the original buyer turns. An operator can correct a workplace figure or commercial detail before approval. Select the corresponding buyer turn for each edit. The service verifies the speaker and reference. The operator must verify the meaning. The encrypted reviewed version stores edits with the approval time and preserves original evidence. An edit cannot change appointment details, undo refusal or create a booking.
+Compare total staff, typical attendance, current usage and future demand separately. Quantities can be estimates. Verify supplier, preferences, cost concerns, interest and objections directly against the original buyer turns. An operator can correct a workplace figure or commercial detail before approval. Select the corresponding buyer turn for each edit. The service verifies the field, value and supporting buyer reference. The operator must verify the meaning. The encrypted reviewed version stores edits with the approval time and preserves original evidence. An edit cannot change appointment details, undo refusal or create a booking.
 
 ## Future live rehearsal · separate authorization required
 
@@ -77,12 +99,14 @@ Allow time for responses. Prioritize both objections and the full appointment ov
 
 ## Offline verification
 
-Run the following with the existing local database and installed Chromium. The database, bridge and browser tests use only the S7 stage. Browser images go under ignored `private/s71/browser/`.
+Run the following with the existing local database and installed Chromium. The database, bridge and browser tests use only the S7 stage. Browser images go under ignored `private/s72/browser/`.
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m pytest -q
 node --test tests/intake.mjs
+.\.venv\Scripts\python.exe -B -m tools.booking_db --stage
 .\.venv\Scripts\python.exe -B -m tests.booking_db
+.\.venv\Scripts\python.exe -B -m tests.amend_db
 .\.venv\Scripts\python.exe -B -m tests.booking_bridge
 .\.venv\Scripts\python.exe -B -m tests.booking_browser
 ```

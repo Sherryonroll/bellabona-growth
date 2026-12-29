@@ -13,6 +13,7 @@ from ..voice.archive import Archive
 from ..voice.vault import dpapi, VoiceError
 from .calendar import BERLIN
 from .outcome import decision
+from .corrections import choices, validate
 
 
 def encode(data):
@@ -142,19 +143,7 @@ class Store:
             if not cmd.approved:
                 raise Problem(409,"approval","Human approval required.")
             changes = cmd.corrections.model_dump(exclude_none=True)
-            sources=changes.get("sources",{})
-            if (set(sources)!=set(changes).intersection({"employees","attendance"}) or
-                    any(turn not in data.get("user_turns",[]) for turn in sources.values())):
-                raise Problem(409,"source","Cite the buyer turn for each workplace figure.")
-            for name,edit in changes.get("details",{}).items():
-                if data["stopped"] and name in ("next","interest"):
-                    raise Problem(409,"action","A refusal closes the opportunity.")
-                if edit["turn"] not in data.get("user_turns",[]):
-                    raise Problem(409,"source","Cite an eligible buyer turn for each correction.")
-                if name=="next" and edit["value"] not in (
-                    "Check menu options","Clarify attendance","Review affordability","Compare lunch arrangements",
-                    "Verify commercial requirements","Review catering coverage"):
-                    raise Problem(409,"action","Choose an internal review action.")
+            validate(data,changes)
             if cmd.book:
                 proof = data["proof"]
                 if (not proof or data.get("blocked") or data["stopped"] or not row["valid"]
@@ -197,10 +186,22 @@ class Store:
                 return
             if owner and reveal(row["payload"])["_owner"] != owner:
                 raise Problem(403,"owner","Only the original session can withdraw.")
+            if self.migrated(db):
+                db.execute("delete from amendments where id=%s",(uid,))
             for table in ("appointments","outcomes","tasks"):
                 db.execute("delete from "+table+" where id=%s",(uid,))
             db.execute("update cases set payload=null, revision=%s where id=%s",(uuid4(),uid))
             self.event(db,scope,uid,"Consent withdrawn · record removed")
+
+    @staticmethod
+    def migrated(db):
+        return db.execute("select to_regclass('booking.amendments') is not null as ready").fetchone()["ready"]
+
+    @staticmethod
+    def revisions(db,uid):
+        return [dict(**reveal(r["payload"]),version=r["version"],reviewed=r["reviewed"],
+                     request=r["request"],fingerprint=r["fingerprint"])
+                for r in db.execute("select * from amendments where id=%s order by version",(uid,))]
 
     def get(self, scope, uid, key=None, owner=None):
         with self.connect(scope) as db:
@@ -223,8 +224,15 @@ class Store:
                 data.update(reveal(saved.pop("summary")), **saved)
                 data["booking_schema"] = "build2.booking.v1"
                 data["review_state"] = "reviewed"
+                data["amendments_ready"]=self.migrated(db)
+                revisions=self.revisions(db,uid) if data["amendments_ready"] else []
+                data["amendments"]=[{k:v for k,v in entry.items() if k!="view"} for entry in revisions]
+                if revisions:
+                    data["original"]={k:data[k] for k in ("status","summary","action","changes","reviewed","facts")}
+                    data.update(revisions[-1]["view"],reviewed=revisions[-1]["reviewed"])
             else:
                 data["review_state"] = "requires_human_review"
+                data["choices"]=choices(data)
             return data
 
     def authorized_review(self, scope, uid, owner):
@@ -236,12 +244,17 @@ class Store:
 
     def search(self,scope,term,status,page,upcoming=False):
         with self.connect(scope) as db:
-            records = db.execute("""select c.id,c.created,c.payload,o.status,o.summary,a.starts,a.kind,t.action
+            latest = ("""left join lateral (select status,reviewed,payload from amendments
+                         where id=c.id order by version desc limit 1) m on true""" if self.migrated(db)
+                      else "cross join (select null::text status,null::timestamptz reviewed,null::bytea payload) m")
+            records = db.execute(f"""select c.id,c.created,c.payload,coalesce(m.status,o.status) status,
+                o.summary,a.starts,a.kind,t.action,m.payload amendment
                 from cases c join outcomes o using(id) join receipts r using(id)
                 left join appointments a using(id) left join tasks t using(id)
-                where c.payload is not null and (%s='' or o.status=%s)
+                {latest}
+                where c.payload is not null and (%s='' or coalesce(m.status,o.status)=%s)
                   and (not %s or a.starts > statement_timestamp())
-                order by case when %s then a.starts end asc, o.reviewed desc, c.id
+                order by case when %s then a.starts end asc, coalesce(m.reviewed,o.reviewed) desc, c.id
                 limit 501""",(status,status,upcoming,upcoming)).fetchall()
             items = []
             for row in records[:500]:
@@ -252,6 +265,10 @@ class Store:
                     continue
                 row.update(company=data["company"],persona=data["persona"],origin=data["origin"],
                            summary=reveal(row["summary"])["summary"])
+                amendment=row.pop("amendment")
+                if amendment:
+                    view=reveal(amendment)["view"]
+                    row.update(summary=view["summary"],action=view["action"])
                 if term.strip().casefold() in " ".join(map(str,row.values())).casefold():
                     items.append(row)
                 if len(items) > (page+1)*10:

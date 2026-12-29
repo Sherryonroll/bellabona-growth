@@ -32,9 +32,13 @@ def setup(stage=False):
             grant usage on schema booking to {role};
             set local search_path = booking, pg_catalog;
             """ + schema.replace("s7_role", role) + "commit;")
-    if not path.exists() or sql(name, "select count(*) from pg_tables where schemaname='booking' and rowsecurity") != "6":
+    if path.exists() and sql(name, "select to_regclass('booking.amendments') is null") == "t":
+        migration = (ROOT / "tools/amendments.sql").read_text(encoding="utf-8")
+        sql(name, "begin; set local search_path = booking, pg_catalog; " +
+            migration.replace("s7_role",role) + "commit;")
+    if not path.exists() or sql(name, "select count(*) from pg_tables where schemaname='booking' and rowsecurity") != "7":
         raise SystemExit("Check S7 volume and database pairing.")
-    print(name, "ready. Six protected tables.")
+    print(name, "ready. Seven protected tables.")
 
 
 if __name__ == "__main__":

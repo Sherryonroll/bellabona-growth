@@ -3,7 +3,7 @@ import re
 from typing import Literal
 
 from ..core import Problem
-from ..voice.evidence import identify, normalized, withdrawn, UNTRUSTED
+from ..voice.evidence import identify, normalized, withdrawn, UNTRUSTED, exchange
 from ..voice.provider import COMPANY, Turn
 from ..voice.review import commercial
 from .calendar import BERLIN, appointment_check
@@ -16,6 +16,18 @@ def fixture(example: Example, slot):
     lines = []
     def pair(user, agent):
         lines.extend([Turn(role="user", content=user), Turn(role="agent", content=agent)])
+    if example=="Recovery":
+        when=slot.astimezone(BERLIN).strftime("%A, %B %d, %Y at %H:%M Berlin time")
+        pair("We have around two thirty employees. About ninety are on site.", "How do you handle lunch?")
+        pair("We already have a canteen.", "Which shifts does your canteen cover?")
+        pair("Our campaign closes at 1 PM. Late shifts miss lunch.", "A complementary option could fill that gap. How many work the late shift?")
+        pair("About thirty.", "How many would order a meal?")
+        pair("Around twelve.", "Would you like to try a tasting?")
+        pair(f"Could we have a tasting on {when}?", f"Please confirm the tasting on {when}.")
+        lines.append(Turn(role="user",content="Yeah, yeah, I'd like to try a tasting first."))
+        for i,t in enumerate(lines):
+            t.start_sec,t.end_sec=i*5.,i*5.+4.
+        return lines
     pair("We're based in Nuremberg. We have 180 employees. Usually 90 people are on site.",
          "What do people do for lunch?")
     if example == "Completed":
@@ -89,6 +101,8 @@ def derive(turns, persona, *, live=None):
         c["opportunity"] = ("A late-shift lunch option may cover missed canteen hours. "
                             "Verify how often this happens and how many meals are needed." if e.later else
                             "Additional lunch coverage may help. Check which days and how many people are affected.")
+    if e.gap and "expected" in e.facts:
+        c["opportunity"] = "Additional coverage could meet estimated demand. Verify which days need service."
     if extra.get("covered") and not e.gap:
         c.update(opportunity="All shifts covered. No unmet demand identified.", question=None,
                  action="Close the review. No follow-up needed.")
@@ -137,14 +151,10 @@ def derive(turns, persona, *, live=None):
             idx = next((i for i,t in enumerate(turns,1) if t.role=="user" and
                         re.search(r"\bwe already have a canteen\b", normalized(t.content))), None)
         if idx:
-            reply = next((i for i,t in enumerate(turns[idx:],idx+1) if t.role=="agent"), None)
-            objections.append(dict(title=title, turn=idx, response=reply,
-                                    answer=turns[reply-1].content[:360] if reply else None))
+            objections.append(dict(title=title, **exchange(turns,idx,title=="Canteen")))
     if e.facts.get("price",{}).get("value")=="sensitive" and not e.price:
         idx=e.facts["price"]["turns"][-1]
-        reply=next((i for i,t in enumerate(turns[idx:],idx+1) if t.role=="agent"),None)
-        objections.append(dict(title="Price sensitivity",turn=idx,response=reply,
-                               answer=turns[reply-1].content[:360] if reply else None))
+        objections.append(dict(title="Price sensitivity", **exchange(turns,idx,False)))
     objections.sort(key=lambda item: item["turn"])
     if agreed:
         for key in ("readback", "agreement"):
@@ -158,7 +168,7 @@ def derive(turns, persona, *, live=None):
                 validation=validation, facts=e.facts, evidence=e.model_dump(), extra=extra, references=refs, commercial=c, objections=objections,
                 proof=agreed, status=status, stopped=stopped, duration_ms=live.duration_ms if live else None,
                 cost_cents=live.cost_cents if live else None, recording=bool(live and live.recording_available),
-                turns=[] if live else [dict(role=t.role,content=t.content) for t in turns])
+                turns=[] if live else [t.model_dump(exclude_none=True) for t in turns])
 
 
 def decision(data, changes, book):
@@ -170,15 +180,18 @@ def decision(data, changes, book):
         raise Problem(409,"counts","Check the attendance and employee count.")
     status = data["status"]
     action = data["commercial"]["action"]
-    parts = [f"{employees} employees" if employees else "Workforce unknown",
-             f"{attendance} regularly on site" if attendance is not None else "Attendance unknown"]
+    def display(key,value):
+        estimated=data.get("facts",{}).get(key,{}).get("approx")
+        return ("≈ " if estimated else "")+str(value)
+    parts = [display("employees",employees)+" employees" if employees else "Workforce unknown",
+             display("attendance",attendance)+" regularly on site" if attendance is not None else "Attendance unknown"]
     edits=changes.get("details",{})
     facts={**data.get("facts",{}),**edits}
-    for key in ("frequency","current","expected","provider","arrangement","pain","satisfaction","cuisine","meal",
+    for key in ("late_shift","frequency","current","expected","provider","arrangement","pain","satisfaction","cuisine","meal",
                 "switching","menu","price","objection","interest","contribution","employee_share","budget","authority"):
         if key in facts:
             value=facts[key]["value"]
-            parts.append(key.replace("_"," ").capitalize()+(" · "+str(value) if value is not True else " requested" if key=="menu" else " reported"))
+            parts.append(key.replace("_"," ").capitalize()+(" · "+display(key,value) if value is not True else " requested" if key=="menu" else " reported"))
     if e["canteen"] and "arrangement" not in edits:
         parts.append("existing canteen" + (" closing at "+e["closing"] if e["closing"] else ""))
     if e["gap"]:
@@ -194,7 +207,7 @@ def decision(data, changes, book):
         status = "Simulated " + proposal["kind"].lower() + " booked"
         action = "Prepare the simulated " + proposal["kind"].lower() + "."
         if e["gap"]:
-            action += " Check affected attendance and meal demand."
+            action += " Check which days need coverage."
         if e["price"]:
             action += " Review the employee share."
         parts.append(proposal["label"])

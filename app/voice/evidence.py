@@ -3,7 +3,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from .provider import Turn
-from .language import affirmative, clock_text, continuation, full_date, numbers, speech
+from .language import affirmative, clock_text, continuation, full_date, workforce, speech, shift_count, unsafe_count
 
 WITHDRAW = re.compile(r"\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don't record|"
                       r"delete (?:this |the |my )?recording|i (?:do not|don't) consent|no more recording|"
@@ -149,6 +149,8 @@ def quantities(e, text, n):
             continue
         for match in hits:
             before,after=part[:match.start()],part[match.end():]
+            if unsafe_count(before,match[1]) or shift_count(before,after):
+                continue
             field=None
             if re.match(r"\s+(?:(?:employees|people|staff|colleagues) )?(?:(?:usually|regularly) )?(?:order|buy|eat) (?:a |their )?(?:meal|lunch)",after):
                 field="participation"
@@ -209,6 +211,44 @@ def arrangements(e, text, n, prior):
             e.flagged.append(n)
 
 
+def exchange(turns, idx, canteen):
+    """Bound a topic to nearby turns. An acknowledgement is not an explanation."""
+    topic = (r"canteen|shift|coverage|fill.{0,14}gap|served|cover|complement|separate option|replace"
+             if canteen else r"price|cost|pay|spend|budget|employer|afford|subsid|contribut|€")
+    other = r"price|budget|afford|subsid" if canteen else r"canteen|cafeteria"
+    ack = explored = solution = reply = resolved = None
+    refs=[idx]
+    for n,t in enumerate(turns[idx:idx+8],idx+1):
+        s=normalized(t.content)
+        if UNTRUSTED.search(s) or re.search(r"tasting|appointment|berlin time",s):
+            break
+        if t.role=="user":
+            if re.search(other,s):
+                break
+            if reply and re.fullmatch(r"(?:yes[, ]+)?that (?:solves|resolves|addresses) (?:our|my|the) (?:problem|concern|issue)[.! ]*",s):
+                resolved=n
+                refs.append(n)
+                break
+            if re.search(topic+r"|another.{0,20}(?:supplier|provider)",s):
+                refs.append(n)
+            continue
+        if re.search(other,s) and not re.search(topic,s):
+            break
+        if re.fullmatch(r"(?:that's great|great|thanks|okay|ok|got it|understood|i see|sorry|sure)[,.! ]*",s):
+            ack=ack or n
+        elif re.search(topic,s):
+            reply=reply or n
+            if "?" in s:
+                explored=explored or n
+            if re.search(r"could|can help|option|complement|filling|instead|range is|offer|alternative",s):
+                solution=solution or n
+        else:
+            continue
+        refs.append(n)
+    return dict(turn=idx,response=reply,acknowledged=ack,explored=explored,solution=solution,
+                resolved=resolved,refs=refs,answer=turns[reply-1].content[:360] if reply else None)
+
+
 def identify(turns: list[Turn]) -> Evidence:
     e=Evidence()
     fragment=""
@@ -224,9 +264,6 @@ def identify(turns: list[Turn]) -> Evidence:
             e.flagged.append(n)
             continue
         if t.role=="agent":
-            for k in ("canteen","canteen_objection","price","contribution"):
-                if getattr(e,k) and k not in e.responses:
-                    e.responses[k]=n
             appointment(e,t,n,s)
             continue
         if re.search(r"\b(?:i'm|i am|i was|now i'm) (?:the |an? )?(?:office|hr|finance|facilities|managing) (?:manager|director)\b",s):
@@ -244,7 +281,7 @@ def identify(turns: list[Turn]) -> Evidence:
                 e.accepted=previous_acceptance
         fragment=continuation(previous,s) if previous else s
         for sentence in re.split(r"(?<!\d)[.!]+|\.(?=\s|$)",fragment):
-            quantities(e,numbers(sentence),n)
+            quantities(e,workforce(sentence),n)
             for part in re.split(r"\b(?:but|however)\b",sentence):
                 if re.search(r"\b(?:contribut\w*|subsid\w*|(?:employer|company).{0,12}pay (?:part|a share))\b",part) and not NEGATIVE.search(part):
                     e.contribution=n
@@ -260,4 +297,10 @@ def identify(turns: list[Turn]) -> Evidence:
                     e.interest=n
     from .context import enrich
     enrich(e,turns)
+    for k in ("canteen","canteen_objection","price","contribution"):
+        idx=getattr(e,k)
+        if idx:
+            reply=exchange(turns,idx,k.startswith("canteen"))["response"]
+            if reply:
+                e.responses[k]=reply
     return e

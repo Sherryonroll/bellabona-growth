@@ -1,6 +1,6 @@
 """Context from the question, values from prospect speech only. References are one-based."""
 import re
-from .language import numbers, speech
+from .language import numbers, speech, workforce, shift_count, unsafe_count
 
 
 # Only a bare replacement can inherit the immediately preceding quantity.
@@ -21,6 +21,8 @@ def topic(question):
     ):
         if re.search(pattern,question):
             topics.append(field)
+    if "current" not in topics and "attendance" not in topics and re.search(r"\b(late|night|evening)[ -]shifts?\b", question):
+        return "late_shift"
     if "employees" in topics and "attendance" in topics and "total" not in question:
         topics.remove("employees")
     if len(topics)!=1:
@@ -79,7 +81,7 @@ def enrich(e, turns):
             if re.fullmatch(r"(?:um,? )?(?:we have )?(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ .…-]*",prev):
                 clean=prev.rstrip(".… -")+" "+clean
                 start=n-1
-        x=numbers(clean)
+        x=workforce(clean)
         estimate=bool(re.search(r"\b(about|roughly|around|approximately|circa|maybe|probably|estimate)\b",s))
         correct=bool(re.search(r"\b(actually|sorry|correction|i meant|make that|correct that|rather)\b",s))
         if start>1 and turns[start-2].role=="user" and re.search(r"\b(?:correct that|correction)\b",normalized(turns[start-2].content)):
@@ -88,6 +90,8 @@ def enrich(e, turns):
         # A first short answer followed only by a revision retains the question's scope.
         revised_answer=REVISION.fullmatch(clauses[1]) if len(clauses)==2 and "?" in q else None
         short=re.fullmatch(r"[, ]*(?:(?:actually|sorry|correction|make that|probably|usually|yes|i meant)[, ]+)*(\d{1,6})(?: in total| people| of us|,? not \d+)?[.! ]*",clauses[0] if revised_answer else x)
+        if topic(q)=="late_shift" and "?" in q:
+            short = short or re.fullmatch(r"(\d{1,6})[. ]+people[. ]*",x)
         if short and (correct or "?" in q):
             field=topic(q)
             if not q and correct and last and facts[last]["turns"][-1]==n-1:
@@ -122,6 +126,8 @@ def enrich(e, turns):
                 before,after=line[:match.start()],line[match.end():]
                 if re.search(r"\b(not|no|never|won't|don't|isn't|are not|were|had|next year|hire|plan|will)\b",before):
                     continue
+                if unsafe_count(before,match[1]):
+                    continue
                 field=None
                 if re.match(r" (?:people |employees )?(?:would|will|are likely to) (?:buy|order|eat|participate|take)",after) or re.search(r"(?:expect|estimate) $",before) and "meal" in after:
                     field="expected"
@@ -129,6 +135,8 @@ def enrich(e, turns):
                     continue
                 elif re.match(r" (?:people |employees )?(?:currently |usually )?(?:order|buy|eat|use) (?:a |their |the )?(?:meal|lunch|service)",after):
                     field="current"
+                elif shift_count(before,after):
+                    field="late_shift"
                 elif re.match(r" (?:(?:people|staff|employees|workers|colleagues) )?(?:(?:usually|work|are|typically|regularly|normally|come) )*(?:on.?site|in (?:the |our )?office|attend|come in|present)\b",after):
                     field="attendance"
                 elif re.match(r" (employees|staff|workers|people work here)\b",after) or re.search(r"\b(?:employ|workforce is|team of|headcount (?:is|of)|total of) $",before):
@@ -215,7 +223,7 @@ def enrich(e, turns):
             e.interest=n
         if facts.get("switching") or facts.get("menu"):
             e.interest=e.interest or n
-    for field in ("employees","attendance","current","expected"):
+    for field in ("employees","attendance","current","expected","late_shift"):
         attr="participation" if field=="current" else field
         ref={"employees":"employee_turn","attendance":"attendance_turn","current":"participation_turn"}.get(field)
         if ref and getattr(e,ref) and field in facts and getattr(e,ref)>facts[field]["turns"][-1] and any(

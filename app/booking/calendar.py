@@ -142,8 +142,13 @@ def appointment_check(turns, evidence, *, live=False):
         issues.append("A clear answer immediately after the final readback is required.")
     if kind and (("demo" in reply and kind!="Demo") or ("tasting" in reply and kind!="Tasting")):
         issues.append("The reply names a different appointment type.")
-    if evidence.stopped or evidence.refused or evidence.flagged or evidence.persona_change:
-        issues.append("Refusal, changed role or unresolved evidence prevents booking.")
+    if evidence.stopped or evidence.refused or evidence.persona_change:
+        issues.append("Refusal or changed role prevents booking.")
+    for ref in evidence.flagged:
+        if ref==evidence.possible_canteen:
+            issues.append(f"Commercial review pending. Verify canteen wording on turn {ref}.")
+        else:
+            issues.append(f"Unresolved evidence on turn {ref}.")
     if adjacent:
         if idx and agent.start_sec is not None and turns[idx-1].end_sec is not None and turns[idx-1].end_sec>agent.start_sec:
             issues.append("The start of the readback overlapped earlier speech.")
@@ -153,6 +158,13 @@ def appointment_check(turns, evidence, *, live=False):
                 issues.append("Missing speaker timing.")
         elif start<end:
             issues.append("The reply interrupted the readback.")
+        if live:
+            reply_end=turns[last].end_sec
+            if (agent.start_sec is None or end is None or agent.start_sec>=end or start is None
+                    or reply_end is None or start>=reply_end or idx and turns[idx-1].end_sec is None):
+                issues.append("Verify full speaker timing for the appointment exchange.")
+            elif last+1<len(turns) and (turns[last+1].start_sec is None or turns[last+1].start_sec<reply_end):
+                issues.append("The next turn overlaps the answer or lacks timing.")
         if idx and turns[idx-1].role=="user":
             requested=normalized(turns[idx-1].content)
             prior=readback(requested)

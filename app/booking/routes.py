@@ -22,7 +22,7 @@ class Input(BaseModel):
 
 
 class Practice(Input):
-    example: Example
+    example: Example | Literal["Recovery"]
     slot: str | None = Field(default=None, max_length=40)
     persona: Persona
     attempt: UUID
@@ -41,18 +41,33 @@ class Revision(Input):
     @classmethod
     def commercial_only(cls, value):
         if re.search(r"\b(?:book\w*|reserv\w*|confirm\w*|appointment\w*|agreed|accepted|qualified|"
-                     r"schedule\w*|20\d\d|https?|www|ignore|instructions?)\b|\d{6}|\w+\.\w{2,}", value, re.I):
+                     r"schedule\w*|https?|www|ignore|instructions?)\b|\d{7}|[a-z]+\.\w{2,}", value, re.I):
             raise ValueError("Use a commercial observation only.")
         return value.strip()
 
 
-Editable=Literal["frequency","arrangement","provider","satisfaction","pain","cuisine","meal",
+Editable=Literal["late_shift","expected","current","frequency","arrangement","provider","satisfaction","pain","cuisine","meal",
                  "price","contribution","employee_share","budget","interest","objection","next"]
 
 
 class Changes(Input):
     sources: dict[Literal["employees","attendance"],StrictInt] | None = None
     details: dict[Editable,Revision] | None = None
+    @field_validator("details")
+    @classmethod
+    def typed(cls, edits):
+        for name,edit in (edits or {}).items():
+            if name not in ("late_shift","current","expected") and re.search(r"\b20\d\d\b",edit.value):
+                raise ValueError("No manual years.")
+            if name=="frequency" and not re.fullmatch(r"daily|[1-7] days/week",edit.value):
+                raise ValueError("Choose daily or days per week.")
+            if name in ("current","expected","late_shift") and not re.fullmatch(r"[1-9]\d{0,5}",edit.value):
+                raise ValueError("Use a positive whole number of people.")
+            if name in ("budget","contribution","employee_share") and not re.fullmatch(
+                    r"€\d{1,3}(?:[.,]\d\d)?(?:–\d{1,3}(?:[.,]\d\d)?)?",edit.value):
+                raise ValueError("Use the cited amount in euros for the selected payer.")
+        return edits
+
     employees: StrictInt | None = Field(default=None, ge=1, le=999999)
     attendance: StrictInt | None = Field(default=None, ge=0, le=999999)
 
@@ -80,7 +95,8 @@ def campaign_for(workspace, database):
 
 
 class Booking:
-    def __init__(self, *, stage=False, practice=True):
+    def __init__(self, *, stage=False, practice=True, amendments=False):
+        self.amendments = amendments
         self.practice = practice
         self.store = Store(Calendar.configured(),stage)
 
@@ -109,6 +125,9 @@ class Booking:
     def router(self, studio):
         router = APIRouter(prefix="/api/v1/booking")
         store = self.store
+        from .amend import AmendmentService
+        service = AmendmentService(self,studio)
+        service.install(router)
 
         @router.post("/availability")
         def availability(request: Request):
@@ -121,7 +140,7 @@ class Booking:
             if not self.practice:
                 raise Problem(403,"mode","Open the synthetic rehearsal server.")
             slot = None
-            if body.example in ("Demo","Tasting"):
+            if body.example in ("Demo","Tasting","Recovery"):
                 if not any(s["free"] and s["slot"] == body.slot for s in store.slots(scope)):
                     raise Problem(409,"slot","Choose an available slot for the role-play.")
                 slot = datetime.fromisoformat(body.slot)
@@ -170,7 +189,7 @@ class Booking:
         @router.post("/status")
         def status(request: Request, body: Lookup):
             session = request.state.session
-            return store.get(self.scope(session),body.id,body.key,digest(session.csrf))
+            return service.status(session,body.id,body.key)
 
         @router.post("/recording")
         async def recording(request: Request, body: Lookup):

@@ -56,12 +56,32 @@ def prepare():
     return studio
 
 
-def saved_studio():
+def saved_studio(amend=False):
     """Explicit, one-session grant. No credentials, adapter, live permit or provider reads."""
     ws = operator()
     if not ws or not sys.stdin.isatty() or not sys.stdout.isatty():
         raise VoiceError("operator_console_required")
-    for ticket in sorted(VAULT.glob("*.ticket.dpapi"), key=lambda f:f.stat().st_mtime, reverse=True):
+    tickets=sorted(VAULT.glob("*.ticket.dpapi"), key=lambda f:f.stat().st_mtime, reverse=True)
+    if amend:
+        from ..booking.routes import campaign_for
+        eligible=[]
+        for path in tickets:
+            if path.is_symlink():
+                continue
+            info=json.loads(dpapi(path.read_bytes()))
+            if (info["workspace"]==ws and info["campaign"]==campaign_for(ws,"bb_s7")
+                    and not info.get("withdrawn")):
+                archive=Archive(ws,info["campaign"],info["request"])
+                if archive.notes.is_file() and archive.recording.is_file():
+                    eligible.append(path)
+                    print(len(eligible), time.strftime("%Y-%m-%d %H:%M local",time.localtime(path.stat().st_mtime)))
+        if not eligible:
+            raise VoiceError("no_saved_conversation")
+        choice=int(input("Select the recorded simulation to review by number: "))
+        if not 1<=choice<=len(eligible):
+            raise VoiceError("invalid_selection")
+        tickets=[eligible[choice-1]]
+    for ticket in tickets:
         if ticket.is_symlink():
             continue
         scope = json.loads(dpapi(ticket.read_bytes()))
@@ -87,8 +107,9 @@ def saved_studio():
         facts = identify(result.turns)
         if outcome.evidence.stopped and not facts.stopped:
             facts = outcome.evidence
-        outcome.evidence, outcome.commercial = facts, commercial(facts)
-        outcome.recording_available = archive.recording.is_file()
+        if not amend:
+            outcome.evidence, outcome.commercial = facts, commercial(facts)
+            outcome.recording_available = archive.recording.is_file()
         studio = Studio()
         code = secrets.token_hex(12)
         studio.saved_grant = (code,archive,outcome,result)
@@ -154,6 +175,9 @@ if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--recover"]:
             asyncio.run(recover())
+        elif sys.argv[1:] == ["--amend"]:
+            from ..booking.routes import Booking
+            serve(voice=saved_studio(amend=True), booking=Booking(practice=False, amendments=True))
         elif sys.argv[1:] == ["--review"]:
             serve(voice=saved_studio())
         elif not sys.argv[1:]:

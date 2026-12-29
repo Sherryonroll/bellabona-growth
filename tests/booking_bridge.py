@@ -33,7 +33,7 @@ class SyntheticBridge(Studio):
         return "live" if self.emulate else "locked"
 
 
-async def run(folder):
+async def run(folder, recover=False):
     actor = Session()
     booking = Booking(stage=True, practice=False)
     booking.bind(actor)
@@ -67,7 +67,7 @@ async def run(folder):
         archive.checkpoint()
         result=Result(duration_ms=60000,cents=10.,turns=turns,recording=None)
         archive.save(outcome.model_dump(),result)
-        wav=silent()
+        wav=silent(seconds=60 if recover else 2)
         archive.store_audio(wav)
         original=(archive.notes.read_bytes(),archive.recording.read_bytes())
         item=Review(s.owner(actor),actor.campaign.revision,outcome.persona,None,time.monotonic()+300,
@@ -80,6 +80,52 @@ async def run(folder):
         assert draft["turns"]==[] and "_archive" not in draft and "call_fixture" not in str(draft)
         body={k:draft[k] for k in ("id","revision","key")}
         body.update(approved=True,book=True,slot=slot,kind="Demo")
+        if recover:
+            body.update(book=False,slot=None,kind=None)
+            saved=(await api("confirm",body)).json()
+            lookup={"id":saved["id"]}
+            await api("amend/open",lookup,403)
+            # Simulate the separately authenticated local archive launch in another session.
+            s.emulate=False
+            s.reviews.clear()
+            booking.amendments=True
+            other=Session(workspace=actor.workspace)
+            booking.bind(other)
+            app.state.access.sessions[key]=other
+            client.headers["X-CSRF-Token"]=other.csrf
+            await api("amend/open",lookup,403)
+            s.saved_grant=("a"*24,archive,outcome,result)
+            s.deadline=time.monotonic()+300
+            grant=await client.post("/api/v1/voice/saved",json={"code":"a"*24})
+            assert grant.status_code==200
+            assert (await api("status",lookup)).json()["can_amend"]
+            opened=(await api("amend/open",lookup)).json()
+            assert opened["recorded"] and opened["turns"][-1]["start_sec"] and token not in str(opened)
+            window=dict(**lookup,key=opened["key"])
+            await api("amend/preview",dict(**window,slot=slot),422)
+            proposal=dict(**window,book=True)
+            preview=(await api("amend/preview",proposal)).json()
+            decision=dict(**proposal,reason="Verified both channels of fixture",approved=True,
+                          listened=True,fingerprint=preview["fingerprint"])
+            await api("amend/approve",decision,409)
+            audio=await api("amend/audio",window)
+            assert audio.content==wav and audio.headers["cache-control"]=="no-store"
+            await api("amend/approve",{**decision,"listened":False},409)
+            app.state.access.sessions[key]=actor
+            client.headers["X-CSRF-Token"]=actor.csrf
+            await api("amend/audio",window,403)
+            await api("amend/approve",decision,403)
+            app.state.access.sessions[key]=other
+            client.headers["X-CSRF-Token"]=other.csrf
+            final=(await api("amend/approve",decision)).json()
+            assert final["booking"] and final["id"]==saved["id"] and final["starts"]==slot
+            assert (await api("amend/approve",decision)).json()["booking"]==final["booking"]
+            assert original==(archive.notes.read_bytes(),archive.recording.read_bytes())
+            assert (await client.post("/api/v1/voice/discard",json=grant.json())).status_code==200
+            await api("status",lookup,404)
+            await api("amend/open",lookup,404)
+            print("PASS synthetic saved-grant recovery, scoped playback, explicit listening, immutable archive, retry, withdrawal")
+            return
         result.turns[-1].content="Maybe."
         await api("confirm",body,409)
         result.turns[-1].content="Yes, I confirm."
@@ -111,3 +157,4 @@ if __name__=="__main__":
     with tempfile.TemporaryDirectory() as folder:
         with patch("app.booking.storage.Archive",lambda **kw:Archive(**kw,folder=Path(folder))):
             asyncio.run(run(Path(folder)))
+            asyncio.run(run(Path(folder),True))

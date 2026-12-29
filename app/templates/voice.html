@@ -8,6 +8,7 @@
 <link rel="preload" href="/static/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
 {% for style in ['base','dashboard','voice'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
 {% set scheduler = request.app.state.booking if request.state.session.booking_scope is defined else none %}
+{% if scheduler and scheduler.amendments %}{% set scheduler = none %}{% endif %}
 {% set practice = scheduler and scheduler.practice %}
 {% if scheduler %}<link rel="stylesheet" href="/static/css/booking.css">
 <script type="module" src="/static/js/booking.js"></script>{% endif %}

@@ -1,8 +1,14 @@
 # Sprint progress
 
-**Current status · 29 December 2026** — S0 through [S7](https://github.com/Sherryonroll/bellabona-growth/commit/24ac56784cd11f2b4f8a5d3ccb14a28c3a266e92) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7.1 awaits human review. See [handover](HANDOVER.md).
+**Current status · 29 December 2026** — S0 through [S7.1](https://github.com/Sherryonroll/bellabona-growth/commit/2730017363fbf03856186e950b6d0aad32f1cb1b) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7.2 awaits human review. See [handover](HANDOVER.md).
 
-## S7.1 · Natural conversation review · Patch pending
+## S7.2 · Evidence-backed amendments · Pending review
+
+- Separate workforce, regular attendance, shift staffing and meal demand. Cite matching buyer evidence for typed corrections. Interpret limited speech recognition errors in a separate review without changing the source. Check the entire affirmative answer and retain substantive objection references.
+- 710 Python tests and 7 Node tests passed. Synthetic staging verified an amendment, simulated booking, current CRM projection and internal next action on one case. Verified approval expiry, races, rollback, replay, withdrawal, cross-tab refresh and restart. Original decisions and historical tasks stay intact.
+- The private known case passed a read-only reassessment with explicit interpretations. It remains saved without booking. No operational migration, original evidence changes, live call, provider change or deployment. Human recording review and a fresh availability check remain mandatory. No new generalization claim.
+
+## S7.1 · Natural conversation review · Finalized at 2730017
 
 - The final transcript now supports contextual quantities, frequency, current catering, switching, preferences, cost concerns and interest. The private CRM separates original statements, cited operator corrections, commercial hypotheses and internal actions. Corrections cannot supply appointment proof.
 - A compact test calendar stays beside desktop controls and above mobile controls. Captions are provisional. The operator sees final evidence by field. Booking still needs a single complete readback including weekday and year, a clear timely reply, fresh availability, human approval and a verified transaction.

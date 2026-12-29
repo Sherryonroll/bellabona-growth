@@ -32,6 +32,25 @@ DATE_PHRASE = re.compile(
     rf"\b(?:({DAY})[, ]+)?({MONTH}) (?:the )?((?:twenty[ -]|thirty[ -])?(?:{'|'.join(ORDINAL)})|\d{{1,2}}(?:st|nd|rd|th)?|{PAIR})\b(?:,? (20\d\d))?", re.I)
 
 
+def workforce(text):
+    """Expand colloquial hundreds only in a labelled headcount phrase."""
+    text = re.sub(rf"\b({SMALL}) ({BASE}(?:[ -]{SMALL})?)(?= (?:employees|staff|workers|people)\b)",
+                  r"\1 hundred \2", text)
+    return numbers(text)
+
+
+def unsafe_count(before,token):
+    if re.fullmatch(r"(?:19|20)\d{2}",token) and re.search(r"(?:^|\b(?:in|since|during|on|year) )$",before):
+        return True
+    return re.search(rf"(?:[€$:/-] *|\d[ ,]+|\b(?:at|by|from|until|pay|paid|{MONTH}) )$", before, re.I)
+
+
+def shift_count(before, after):
+    return bool(re.match(r" (?:people |staff |employees |workers )?(?:(?:work(?:ing)?|are|on|the|our) )*"
+                         r"(?:late|night|evening)[ -]shifts?\b",after)
+                or re.search(r"\b(?:late|night|evening)[ -]shift (?:has|includes|of|is) $",before))
+
+
 def calendar_words(text):
     """Normalize explicit years and ordinal dates, without supplying absent parts."""
     text=text.lower()
@@ -51,6 +70,12 @@ def affirmative(text):
     if "?" in text:
         return False
     s=" ".join(re.sub(r"[!.,]+"," ",text.lower().replace("’","'")).split())
+    # Match the entire answer, including any volunteered qualification.
+    if re.fullmatch(
+        r"(?:(?:yes|yeah|yep)(?: (?:yes|yeah|exactly))* (?:that works for me|"
+        r"(?:i'd like to try|i(?:'ll be|'m| am) interested in trying) (?:a |the )?(?:tasting|demo)(?: first)?)"
+        r"|that sounds good let's go ahead with the (?:tasting|demo))",s):
+        return True
     return bool(re.fullmatch(
         r"(?:(?:yes|yeah|yep)(?: (?:exactly|correct|yes|yeah|i confirm(?: (?:the |that )?"
         r"(?:appointment|tasting|demo|demonstration))?|let's do that|that works|that's correct))*"

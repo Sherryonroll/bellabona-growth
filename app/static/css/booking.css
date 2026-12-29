@@ -198,3 +198,47 @@
   .assessment7 :focus { scroll-margin-top:245px }
 }
 @media(max-height:500px) { .assessment7:has(#planner:not([hidden])) #s7 { position:static } }
+
+.amend72 { width:min(990px,96vw); max-height:94dvh; padding:0; margin:auto; border:0;
+  border-radius:var(--radius); background:var(--paper); color:var(--ink); overscroll-behavior:contain }
+.amend72::backdrop { background:rgb(8 33 26 / 54%) }
+body:has(.amend72[open]) { overflow:hidden }
+.amend72 .heading { position:sticky; top:0; z-index:1; padding:16px 24px; background:var(--paper); border-bottom:var(--border) }
+.amend72 .heading h2 { font-size:1.24rem }
+.amend72 .heading button { flex:none; white-space:nowrap; padding-inline:13px }
+.amend72 .grid72 label { flex:none; margin-top:0 }
+.grid72 summary { cursor:pointer }
+.grid72 .quote72 small { display:inline-block; margin-right:6px }
+.grid72 .quote72 { scroll-margin-top:110px }
+.grid72 button,.grid72 input,.grid72 select,.grid72 summary,.grid72 textarea { scroll-margin-block:110px 14px }
+.grid72 { display:grid; grid-template-columns:1fr 1.12fr }
+.grid72 section { min-width:0; padding:22px 24px; display:flex; flex-direction:column; gap:14px }
+.grid72 section:first-child { background:#f7f8f3 }
+.s7 .grid72 h3, .s7 .grid72 details { margin:0 }
+.s7 .grid72 details { padding-top:12px; border-top:var(--border) }
+.s7 .grid72 details[open]>*+* { margin-top:10px }
+.grid72 small,.diff72 small { color:var(--muted); font-variant-numeric:tabular-nums }
+.grid72 audio { width:100% }
+.grid72 textarea { display:block; width:100%; margin-top:7px; padding:10px; font:inherit;
+  background:white; border:1px solid var(--edge); border-radius:var(--control); resize:vertical }
+.s7 .quote72 p { color:var(--ink); margin-top:4px }
+.s7 .quote72 .text7 { padding:0 10px; min-height:32px }
+.s7 .decision72 { background:var(--sage); padding:14px; border-radius:10px; color:var(--forest) }
+.s7 .decision72 p { color:var(--forest) }
+.decision72 .quote72 { margin-top:10px }
+.diff72 { margin-bottom:12px }
+.diff72>div { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; border-bottom:var(--border);
+  padding:8px 0; font-size:.86rem; font-variant-numeric:tabular-nums }
+.diff72 span:first-child { flex:1 }
+.diff72 strong { color:var(--forest) }
+.diff72 .prior72 { color:var(--muted) }
+.s7 .grid72 .error72 { color:#983719; font-weight:650 }
+.s7 .grid72 .error72:empty { display:none }
+.s7 .grid72 .agree7 { margin:8px 0; align-items:start }
+@media(max-width:760px) {
+  .grid72 { grid-template-columns:1fr }
+  .grid72 section,.amend72 .heading { padding:16px }
+  .amend72 .heading { gap:8px; flex-wrap:nowrap }
+  .amend72 .heading h2 { font-size:1.05rem }
+  .amend72 .heading p { font-size:.76rem }
+}

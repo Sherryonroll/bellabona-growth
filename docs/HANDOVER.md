@@ -1,10 +1,16 @@
 # Bella&Bona Growth OS handover
 
-**29 December 2026 · S7 finalized at 24ac567 · S7.1 awaiting human review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
+**29 December 2026 · S7.1 finalized at 2730017 · S7.2 awaiting human review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
 
-**Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2, Willa and Tell-1 unchanged on draft V0. Both failed starts and both completed role-plays are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
+**Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2.1, Willa and Tell-1 unchanged on draft V0. Existing sessions are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
 
-## S7.1 · Correction review
+## S7.2 · Review boundary
+
+The latest genuine simulation is saved without booking. The [amendment guide](booking.md) covers the dedicated offline launcher, archive verification, consent, corrections, preview, approval and receipt checks. The additive table is installed on isolated staging only. Keep the operational database and original decision unchanged until separately authorized. No new call, deployment or creative work. Only a fresh authorized review of the complete recorded exchange can support recovery. Eligibility changes as time passes.
+
+The original CRM decision and task stay intact. The newest encrypted revision supplies the current commercial view and next action. Historical receipts do not authorize a new booking. Ordinary saved playback cannot amend a case. Never treat a known-case replay as an unseen evaluation.
+
+## S7.1 · Historical correction review
 
 The integrated attempt exposed missed contextual answers and a missing appointment year. Keep both historical outcomes unbooked and encrypted. Use the [operator guide](booking.md) for proposed slots, provisional cues, final evidence, cited corrections and human approval. Confirm all workforce corrections against original speech. Two previously missed cases now pass on replay after focused fixes. Treat this set as regression coverage only. Use new examples for any generalization claim. The runtime remains deterministic. The private prompt proposal, application finalization and a new integrated rehearsal each require separate authorization. Neither replacement instructions nor offline examples demonstrate live performance.
 

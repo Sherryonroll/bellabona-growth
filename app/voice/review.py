@@ -34,6 +34,8 @@ def commercial(e: Evidence):
         opportunity=("A supplier review could address the reported food or service issue."
                      if f.get("pain") else "Check whether changing suppliers would improve the current arrangement.")
         action="Check menu fit, participation and employee cost before proposing a change."
+    if path!="stop" and f.get("expected"):
+        action = "Verify service days and any unresolved employee costs."
     if e.accepted and not e.refused:
         action = "Verify the simulated agreement and full Berlin date and time. No booking was made."
     missing = [label for label,value in (
@@ -74,5 +76,8 @@ def commercial(e: Evidence):
         summary.append("role-player declined")
     question = ("How many colleagues would choose a provided lunch on a typical office day?"
                 if not e.participation else "Who decides on the lunch budget and employer contribution?")
+    if f.get("expected"):
+        question = ("Would those employees need lunch every working day or only on particular late-shift days?"
+                    if e.later else "Which days would those employees need lunch?")
     return {"question":None if path=="stop" else question,"summary": " · ".join(summary) or "No confirmed workplace figures or meal arrangements.",
             "focus":path, "opportunity":opportunity, "action":action, "missing":missing}

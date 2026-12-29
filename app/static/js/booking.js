@@ -36,7 +36,7 @@ async function post(path,body={}) {
   const res = await fetch('/api/v1/booking/'+path,{method:'POST',cache:'no-store',redirect:'error',
     headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('[name=csrf]').content},
     body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
-  if (path==='recording' && res.ok) return res.blob()
+  if ((path==='recording'||path==='amend/audio') && res.ok) return res.blob()
   const data = await res.json()
   if (!res.ok) throw Object.assign(new Error(data.error?.message || 'Check the review and retry.'),{status:res.status})
   return data
@@ -44,6 +44,7 @@ async function post(path,body={}) {
 
 let slots=[], day, selected, current, generation=0, saving=false, audioURL
 function releaseAudio() {
+  panel.querySelector('dialog[open]')?.close()
   if (audioURL) URL.revokeObjectURL(audioURL)
   audioURL=null
 }
@@ -90,16 +91,14 @@ function captions(turns=[]) {
   }
 }
 
-const labels={frequency:'Attendance pattern',arrangement:'Lunch arrangement',provider:'External provider',
+const labels={late_shift:'Late shift',current:'Current meals',expected:'Expected meals',frequency:'Attendance pattern',arrangement:'Lunch arrangement',provider:'External provider',
   satisfaction:'Satisfaction',pain:'Pain point',cuisine:'Cuisine',meal:'Meal preference',price:'Price concern',
   contribution:'Employer share',employee_share:'Employee share',budget:'Budget',interest:'Interest',
   objection:'Objection classification',next:'Next action'}
-const actions=['Check menu options','Clarify attendance','Review affordability','Compare lunch arrangements',
-  'Verify commercial requirements','Review catering coverage']
 
 function choose() {
   const type=$('example').value
-  const needed = ['Tasting','Demo'].includes(type)
+  const needed = ['Tasting','Demo','Recovery'].includes(type)
   $('calendar').hidden = !needed
   if (!practice) return selection(type)
   $('selection').textContent = needed ? selected ?
@@ -160,7 +159,7 @@ async function availability() {
 function evidence(el,r) {
   const e=r.evidence, x=r.extra, c=r.commercial
   const edits=r.changes?.details||{}, original=r.facts||{}
-  const get=(k,fallback='')=>edits[k]?.value||original[k]?.value||fallback
+  const get=(k,fallback='')=>edits[k]?.value||(original[k]?.approx?'≈ '+original[k].value:original[k]?.value)||fallback
   const metric=node(el,'div','','workforce')
   for (const [label,name] of [['Employees','employees'],['Regularly on site','attendance']]) {
     const field=node(metric,'div')
@@ -178,7 +177,7 @@ function evidence(el,r) {
   }
   if (get('provider')) meals.push(get('provider')===true?'External provider':get('provider'))
   fact('Lunch today',get('arrangement',meals.join(' · ')))
-  for(const [k,label] of Object.entries({frequency:'Attendance pattern',current:'Using service now',expected:'Expected meals',
+  for(const [k,label] of Object.entries({late_shift:'Late shift',frequency:'Attendance pattern',current:'Using service now',expected:'Expected meals',
     satisfaction:'Satisfaction',pain:'Pain point',cuisine:'Cuisine',meal:'Meal preference',price:'Price concern',
     employee_share:'Employee share',objection:'Reviewed objection'})) if(get(k)) fact(label,get(k))
   if (get('switching')) fact('Buying motivation','Considering a change')
@@ -194,6 +193,10 @@ function evidence(el,r) {
   if (!r.objections.length && !edits.objection) node(el,'p','No verified objection.')
   for (const o of r.objections) {
     node(el,'strong',o.title+' · Turn '+o.turn,'issue')
+    if(o.refs) node(el,'small',[
+      o.acknowledged && 'Acknowledged · '+o.acknowledged, o.explored && 'Explored · '+o.explored,
+      o.solution && 'Solution · '+o.solution, o.resolved?'Resolved · '+o.resolved:'Resolution unknown'
+    ].filter(Boolean).join('   /   '))
     node(el,'p',o.answer ? 'Emma, turn '+o.response+' · '+o.answer : 'Response unknown')
   }
   const resolved={'Employer contribution':'contribution','Contribution amount':'contribution','Budget amount':'budget','Meal arrangements':'arrangement','Expressed interest':'interest'}
@@ -304,6 +307,28 @@ function review(r,focus=true) {
   const side=node(columns,'div','','decision7')
   outcome(side,r)
   evidence(info,r)
+  if (crm && r.saved) {
+    if (r.can_amend && !r.stopped) button(side,'Review and amend',()=>amend(r),'')
+    else if (!r.booking && !r.stopped && r.origin==='live') node(side,'p',r.amendments_ready?
+      'Use the private amendment launcher and unlock this recording in Voice Studio.':'Local amendment storage is not enabled.')
+    if (r.original) {
+      const log=node(side,'details')
+      node(log,'summary','Amendment history · '+r.amendments.length)
+      node(log,'h3','Original decision · '+when(r.original.reviewed))
+      node(log,'p',r.original.summary)
+      node(log,'p',r.original.action)
+      for (const [k,v] of Object.entries(r.original.facts)) node(log,'p',titleFor(k)+' · '+v.value+' · T'+v.turns.join(', '))
+      showChanges(log,r.original.changes)
+      for (const rev of r.amendments) {
+        node(log,'h3','Revision '+rev.version+' · '+when(rev.reviewed))
+        node(log,'p',rev.reason)
+        compare(log,rev.previous,rev.proposed)
+        for(const fix of rev.interpretations) node(log,'p','Turn '+fix.turn+' · '+fix.original+' → '+fix.replacement)
+        node(log,'p','Supporting turns · '+rev.evidence.map(e=>'T'+e.turn+' '+stamp(e.start)).join(', '))
+        node(log,'small','Reviewer '+rev.reviewer+' · Receipt '+rev.fingerprint.slice(0,12))
+      }
+    }
+  }
   if (!crm) {
     if (!r.saved) approval(side,r)
     if (practice) button(side,'New role-play',reset)
@@ -331,10 +356,10 @@ function approval(side,r) {
   const box=node(side,'details')
   node(box,'summary','Correct workplace figures')
   const fields={}, sources={}
-  function citation(parent,label) {
+  function citation(parent,label,key) {
     const turn=node(node(parent,'label',label),'select')
     node(turn,'option','Select turn').value=''
-    for (const n of r.user_turns||[]) node(turn,'option','Turn '+n).value=n
+    for (const {turn:n,value} of r.choices[key]||[]) node(turn,'option','Turn '+n+' · '+value).value=n
     return turn
   }
   for (const [label,name] of [['Employees','employees'],['Regularly on site','attendance']]) {
@@ -344,7 +369,7 @@ function approval(side,r) {
     input.min=name==='employees'?1:0
     input.max=999999
     fields[name]=input
-    sources[name]=citation(box,label+' source')
+    sources[name]=citation(box,label+' source',name)
     sources[name].onchange=()=>{tick.checked=false; toggle()}
   }
   const commercial=node(side,'details')
@@ -355,7 +380,7 @@ function approval(side,r) {
   node(select,'option','Choose a field').value=''
   const details={}
   for (const [key,label] of Object.entries(labels)) {
-    if (r.stopped && ['next','interest'].includes(key)) continue
+    if (!r.choices[key]?.length || r.stopped && ['next','interest'].includes(key)) continue
     node(select,'option',label).value=key
   }
   select.onchange=()=>{
@@ -363,15 +388,18 @@ function approval(side,r) {
     if (!k || details[k]) return
     const box=node(commercial,'div','','edit7')
     const label=node(box,'label',labels[k])
-    const value=node(label,k==='next'?'select':'input')
-    if(k==='next') {
-      node(value,'option','Choose action').value=''
-      for(const action of actions) node(value,'option',action)
+    const numeric=['current','expected','late_shift'].includes(k)
+    const value=node(label,numeric?'input':'select')
+    if(numeric) {
+      value.type='number'
+      value.min=1
+      value.max=999999
+      value.placeholder=r.choices[k][0].value
     } else {
-      value.maxLength=96
-      value.placeholder=r.facts?.[k]?.value||'Review value'
+      node(value,'option','Choose a supported value').value=''
+      for(const v of new Set(r.choices[k].map(o=>o.value))) node(value,'option',v)
     }
-    const turn=citation(box,'Buyer turn')
+    const turn=citation(box,'Buyer turn',k)
     value.oninput=turn.onchange=()=>{tick.checked=false; toggle()}
     details[k]={value,turn}
     select.value=''
@@ -432,6 +460,7 @@ function approval(side,r) {
         sources[name].focus()
         return
       }
+      if (!supported(r,name,field,sources[name],box)) return
       corrections[name]=Number(field.value)
       corrections.sources??={}
       corrections.sources[name]=Number(sources[name].value)
@@ -445,6 +474,7 @@ function approval(side,r) {
         pair.turn.focus()
         return
       }
+      if (!supported(r,k,pair.value,pair.turn,commercial)) return
       corrections.details??={}
       corrections.details[k]={value,turn:Number(pair.turn.value)}
     }
@@ -477,6 +507,237 @@ function approval(side,r) {
   toggle()
 }
 
+function supported(r,key,input,turn,section) {
+  input.setCustomValidity('')
+  const ok=r.choices[key]?.some(o=>o.value===input.value && o.turn===Number(turn.value))
+  if (!ok) {
+    section.open=true
+    input.setCustomValidity('Choose a value supported by the selected turn.')
+    input.reportValidity()
+    input.addEventListener('input',()=>input.setCustomValidity(''),{once:true})
+    turn.addEventListener('change',()=>input.setCustomValidity(''),{once:true})
+  }
+  return ok
+}
+
+const titleFor=k=>({employees:'Employees',attendance:'Regularly on site',home:'Packed lunches',canteen:'Canteen',...labels}[k]||k)
+const stamp=t=>t==null?'':Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+function showChanges(el,c) {
+  for (const [k,n] of Object.entries(c.sources||{})) node(el,'p',titleFor(k)+' · '+c[k]+' · Turn '+n)
+  for (const [k,e] of Object.entries(c.details||{})) node(el,'p',titleFor(k)+' · '+e.value+' · Turn '+e.turn)
+}
+function compare(el,before,after,source) {
+  const box=node(el,'div','','diff72')
+  const format=v=>v===true?'Yes':v??'Unknown'
+  const order=['employees','attendance','frequency','late_shift','current','expected']
+  const keys=new Set([...Object.keys(before),...Object.keys(after)])
+  for (const k of [...order.filter(k=>keys.has(k)),...[...keys].filter(k=>!order.includes(k))]) {
+    if (before[k]===after[k] && !source) continue
+    const row=node(box,'div')
+    node(row,'span',titleFor(k))
+    const f=source?.[k]
+    if (before[k]!==after[k]) node(row,'span',format(before[k])+' →','prior72')
+    node(row,'strong',(f?.approx?'≈ ':'')+format(after[k]))
+    if (f) node(row,'small','T'+f.turns.join(', '))
+  }
+}
+
+async function amend(r) {
+  let draft
+  try { draft=await post('amend/open',{id:r.id}) } catch(err) { return failure(err) }
+  if (current!==r) return
+  const dialog=node(panel,'dialog','','amend72')
+  dialog.setAttribute('aria-label','Review and amend')
+  const header=node(dialog,'div','','heading')
+  const title=node(header,'div')
+  node(title,'h2','Review and amend')
+  node(title,'p',r.company+' · Revision '+draft.version+' · Until '+when(draft.expires,{hour:'2-digit',minute:'2-digit'})+' Berlin')
+  const close=button(header,'Close',()=>dialog.close())
+  const grid=node(dialog,'div','','grid72')
+  const left=node(grid,'section'), right=node(grid,'section')
+  const lookup={id:r.id,key:draft.key}
+  let url,player,end,proposal,preview,busy=false
+  const check=(el,label)=>{
+    const line=node(el,'label','','agree7')
+    const box=node(line,'input')
+    box.type='checkbox'
+    node(line,'span',label)
+    return box
+  }
+  function excerpt(el,n) {
+    const t=draft.turns[n-1]
+    const row=node(el,'div','','quote72')
+    node(row,'small',(t.role==='user'?'Buyer':'Emma')+' · Turn '+n+(t.start_sec==null?'':' · '+stamp(t.start_sec)))
+    if (player && t.start_sec!=null && t.end_sec!=null) button(row,'Play '+stamp(t.start_sec),async()=>{
+      try {
+        end=t.end_sec+.12
+        player.currentTime=Math.max(0,t.start_sec-.15)
+        await player.play()
+      } catch { problem.textContent='Load the recording and try this segment again.' }
+    },'text7')
+    node(row,'p',t.content)
+  }
+  node(left,'h3','Conversation evidence')
+  if(draft.recorded) {
+    player=node(left,'audio')
+    player.controls=true
+    player.hidden=true
+    player.ontimeupdate=()=>{if(end && player.currentTime>=end){player.pause();end=null}}
+    const load=button(left,'Load private recording',async()=>{
+      try {
+        const blob=await post('amend/audio',lookup)
+        if (!dialog.isConnected) return
+        url=URL.createObjectURL(blob)
+        player.src=url
+        load.hidden=true
+        player.hidden=false
+      } catch(err) { problem.textContent=err.message }
+    })
+  } else node(left,'p','Synthetic transcript · No recording')
+  const fixes=draft.fixes.map(f=>{
+    excerpt(left,f.turn)
+    return check(left,'Interpret “'+f.original+'” as “'+f.replacement+'”')
+  })
+  const all=node(left,'details')
+  node(all,'summary','Full transcript · '+draft.turns.length+' turns')
+  draft.turns.forEach((t,i)=>excerpt(all,i+1))
+  const original=node(left,'details')
+  node(original,'summary','Original extraction & human edits')
+  for(const [k,v] of Object.entries(draft.original.facts)) node(original,'p',titleFor(k)+' · '+v.value+' · T'+v.turns.join(', '))
+  node(original,'strong','Saved decision')
+  node(original,'p',draft.original.summary)
+  showChanges(original,draft.original.changes)
+  const changes=node(left,'details')
+  node(changes,'summary','Cite a commercial correction')
+  node(changes,'p','Select the value and buyer turn. Only evidence-backed options are available.')
+  const controls={}
+  for (const [k,list] of Object.entries(draft.choices)) {
+    if (!labels[k] && !['employees','attendance'].includes(k)) continue
+    const select=node(node(changes,'label',titleFor(k)),'select')
+    node(select,'option','Use reassessment').value=''
+    list.forEach((o,i)=>node(select,'option',o.value+' · Turn '+o.turn).value=i)
+    controls[k]=select
+  }
+  node(right,'h3','Proposed commercial review')
+  node(right,'p','Review all fields. Arrows show changes from the saved decision. T numbers refer to transcript turns.')
+  const facts=node(right,'div')
+  const appointment=node(right,'div','','decision72')
+  const book=check(right,'Include this simulated booking')
+  book.disabled=true
+  function render(d) {
+    facts.replaceChildren()
+    compare(facts,d.previous,d.proposed,d.view.facts)
+    node(facts,'p',d.view.commercial.opportunity)
+    appointment.replaceChildren()
+    const proof=d.view.proof
+    node(appointment,'strong',proof?proof.kind+' · '+proof.label:'Appointment verification')
+    if(proof) {
+      excerpt(appointment,proof.readback)
+      excerpt(appointment,proof.agreement)
+    }
+    for (const issue of d.view.validation.issues) node(appointment,'p',issue)
+    if(d.blocked) node(appointment,'p',d.blocked)
+    book.disabled=!proof||!!d.blocked
+    if (book.disabled) book.checked=false
+  }
+  render(draft)
+  const reason=node(node(right,'label','Reason for amendment'),'textarea')
+  reason.rows=2
+  reason.maxLength=350
+  reason.placeholder='Explain which evidence changes the review.'
+  const listened=draft.recorded?check(right,'I listened to the cited audio and verified each interpretation.'):null
+  const previewButton=button(right,'Check revised outcome',async()=>{
+    if (busy) return
+    const corrections={}
+    for (const [k,c] of Object.entries(controls)) {
+      if(c.value==='') continue
+      const choice=draft.choices[k][c.value]
+      if (['employees','attendance'].includes(k)) {
+        corrections[k]=Number(choice.value)
+        corrections.sources??={}
+        corrections.sources[k]=choice.turn
+      } else {
+        corrections.details??={}
+        corrections.details[k]=choice
+      }
+    }
+    proposal={...lookup,corrections,fixes:fixes.flatMap((f,i)=>f.checked?[i]:[]),book:book.checked}
+    const sequence=++serial
+    busy=true
+    try {
+      const d=await post('amend/preview',proposal)
+      if(sequence!==serial || !dialog.isConnected) return
+      render(d)
+      preview=d
+      problem.textContent=''
+      summary.textContent=(proposal.book?'On approval, reserve the test slot and update this record. ':'No booking selected. ')+(d.view.action||'No next task.')
+      confirm.hidden=false
+      agree.checked=false
+      approve.disabled=true
+      summary.scrollIntoView({block:'nearest'})
+    } catch(err) { problem.textContent=err.message }
+    finally {busy=false}
+  })
+  const problem=node(right,'p','','error72')
+  problem.setAttribute('role','alert')
+  const confirm=node(right,'div')
+  confirm.hidden=true
+  const summary=node(confirm,'p')
+  const agree=check(confirm,'I approve these changes and the displayed booking decision.')
+  const approve=button(confirm,'Approve revision',async()=>{
+    if(busy||!preview||!agree.checked) return
+    if(reason.value.trim().length<8) {
+      problem.textContent='Give a reason of at least eight characters.'
+      reason.focus()
+      return
+    }
+    if (listened && (!url||!listened.checked)) {
+      problem.textContent='Load and review the cited recording before approving.'
+      return
+    }
+    const body={...proposal,reason:reason.value.trim(),approved:true,listened:!!listened?.checked,fingerprint:preview.fingerprint}
+    busy=true
+    close.disabled=approve.disabled=true
+    grid.inert=true
+    try {
+      let result
+      try { result=await post('amend/approve',body) }
+      catch(err) {
+        result=await post('status',{id:r.id})
+        if(!result.amendments?.some(a=>a.request===body.key)) throw err
+      }
+      dialog.close()
+      if (current===r) review(result,false)
+      updates?.postMessage('refresh')
+      $('sync').click()
+    } catch(err) {
+      problem.textContent=err.message+' Check the CRM history before retrying.'
+      close.disabled=false
+      grid.inert=false
+    } finally {busy=false}
+  },'')
+  let serial=0
+  function resetApproval() {
+    serial++
+    preview=null
+    confirm.hidden=true
+    agree.checked=false
+    problem.textContent=''
+  }
+  grid.oninput=e=>{
+    if(e.target===agree) { approve.disabled=!agree.checked; return }
+    if(e.target===reason || e.target===listened) { agree.checked=false;approve.disabled=true;return }
+    resetApproval()
+    if(fixes.includes(e.target)) {book.checked=false; book.disabled=true}
+  }
+  dialog.oncancel=e=>{if(busy)e.preventDefault()}
+  dialog.onclose=()=>{
+    player?.pause()
+    if(url) URL.revokeObjectURL(url)
+    dialog.remove()
+  }
+  dialog.showModal()
+}
 function reset() {
   if (saving) return
   generation++
@@ -596,7 +857,7 @@ function inbox() {
         b.setAttribute('aria-pressed',String(b.dataset.id===id))
         if (b.dataset.pinned && b.dataset.id!==id) b.remove()
       }
-      if (current?.id!==id || current.playable!==r.playable) review(r,focus && window.innerWidth<900)
+      if (current?.id!==id || current.playable!==r.playable || current.reviewed!==r.reviewed || current.can_amend!==r.can_amend) review(r,focus && window.innerWidth<900)
       history.replaceState(null,'','#'+r.id)
     } catch(err) {
       if (index===request) {
