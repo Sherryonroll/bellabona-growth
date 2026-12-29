@@ -18,7 +18,7 @@
 <button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
 <strong>Voice Studio</strong><span class="compact-brand">Voice Studio</span>
 <div class="conditions"><span id="origin" class="simulation">{{ icon('flask',16) }}Simulation only</span></div></header>
-<main id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
+<main {% if scheduler and not practice %}class="assessment7"{% endif %} id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
 <div class="campaign">
   <div class="scope">
     <h1>Voice Studio</h1>
@@ -68,7 +68,7 @@
     <h2>{{ icon('brief') }} Role-play</h2>
     <small>Fictional employer</small>
     <h3>Lindenwerk Demo GmbH</h3>
-    <p>Nuremberg · Hybrid team with a late shift and an existing canteen.</p>
+    <p>Fictional scenario · Verify workplace details during the call.</p>
     <label for="persona">Your role</label>
     <div class="picker wide"><select id="persona">
     {% for p in ['Office Manager','HR Manager','Finance Manager','Facilities Manager','Managing Director'] %}

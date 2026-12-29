@@ -2,7 +2,7 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {origin,launch,restart}=JSON.parse(fs.readFileSync(0,'utf8'))
-const out='private/s7/visibility/browser'
+const out='private/s71/browser'
 fs.mkdirSync(out,{recursive:true})
 
 async function run(){
@@ -123,6 +123,7 @@ async function run(){
   await text(page,'.issue','Pricing')
   await text(page,'.issue','Canteen')
   assert(await page.getByRole('button',{name:'Book simulated tasting'}).isDisabled())
+  await text(page,'.gates','Verbal assent')
   await capture(page,'review')
   const rival=await c.newPage()
   await go(rival,'/voice')
@@ -220,13 +221,21 @@ async function run(){
     await review()
     if(example==='Interested'){
       await page.getByText('Correct workplace figures').click()
-      await page.getByLabel('Regularly on site').fill('70')
+      await page.getByLabel('Regularly on site',{exact:true}).fill('75')
+      await page.getByLabel('Regularly on site source').selectOption('7')
+      await page.getByText('Correct commercial details').click()
+      await page.getByLabel('Commercial field').selectOption('arrangement')
+      await page.getByLabel('Lunch arrangement',{exact:true}).fill('Workplace canteen')
+      await page.getByLabel('Buyer turn').selectOption('3')
     }
     await tick()
     await click(page,example==='Declined'?'Close in CRM':'Save without booking')
     await text(page,'.saved',status)
     if(example==='Declined') await text(page,'.saved','No follow-up task')
-    else await text(page,'.summary7','70 regularly on site')
+    else {
+      await text(page,'.summary7','75 regularly on site')
+      await text(page,'.facts7','Workplace canteen')
+    }
   }
   assert.deepEqual(errors,[])
   await crm.bringToFront()

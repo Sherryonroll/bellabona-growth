@@ -25,6 +25,12 @@
     </div>
     {% endif %}
     <div class="panel calendar" id="calendar">
+      {% if not practice %}
+      <div class="heading"><h2>Test appointment</h2>
+      <a class="s7link" href="/crm?view=voice" target="_blank" rel="noopener">Open CRM ↗</a></div>
+      <div id="selection" aria-live="polite"></div>
+      <details id="chooseSlot"><summary>Choose a time</summary>
+      {% endif %}
       <div class="heading"><h2>Test calendar</h2><button class="secondary" id="reloadSlots">Refresh times</button></div>
       <p>30 minutes · Europe/Berlin · Checked by Growth OS</p>
       {% if not practice %}
@@ -33,7 +39,14 @@
       <h3>Choose a day</h3><div id="dates"></div>
       <h3 id="timesTitle">Available times</h3><div id="times"></div>
       <small>Crossed-out times are unavailable. Selecting a time does not reserve it.</small>
-      {% if not practice %}<div id="selection" aria-live="polite"></div>{% endif %}
+      {% if not practice %}
+      </details>
+      <details open id="cues"><summary>Readback checklist</summary>
+        <p>Provisional captions · Final checks run after the call.</p>
+        <div id="signals"></div>
+        <small>Wait for the complete readback before agreeing. Repeat it after any correction.</small>
+      </details>
+      {% endif %}
     </div>
     {% if practice %}
     <div class="panel run7">

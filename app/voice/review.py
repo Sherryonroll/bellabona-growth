@@ -29,13 +29,18 @@ def commercial(e: Evidence):
         opportunity = "A convenient alternative to packed lunches could be worth testing. Bringing food from home does not establish dissatisfaction."
     if e.infrequent and path != "stop":
         opportunity += " Occasional shifts are weak evidence of recurring demand."
+    f=e.facts
+    if path!="stop" and (f.get("provider") or f.get("switching")):
+        opportunity=("A supplier review could address the reported food or service issue."
+                     if f.get("pain") else "Check whether changing suppliers would improve the current arrangement.")
+        action="Check menu fit, participation and employee cost before proposing a change."
     if e.accepted and not e.refused:
         action = "Verify the simulated agreement and full Berlin date and time. No booking was made."
     missing = [label for label,value in (
         ("Total employees",e.employees), ("Office attendance",e.attendance),
-        ("Meal arrangements",e.canteen or e.home or e.restaurants), ("Expected meal participation",e.participation),
+        ("Meal arrangements",e.canteen or e.home or e.restaurants or f.get("provider") or f.get("arrangement") or e.cook), ("Expected meal participation",f.get("expected")),
         ("Uncovered shifts",e.gap or e.restaurants),
-        ("Employer contribution",e.contribution), ("Expressed interest",e.interest or e.accepted), ("Budget amount",None), ("Decision authority",None)) if not value]
+        ("Employer contribution",e.contribution or f.get("contribution")), ("Expressed interest",e.interest or e.accepted), ("Budget amount",f.get("budget")), ("Decision authority",f.get("authority"))) if not value]
     if e.possible_canteen and not e.canteen:
         missing.append("Confirm canteen wording and hours")
     if e.date and not e.year:
@@ -49,7 +54,7 @@ def commercial(e: Evidence):
         summary.append("existing canteen")
     if e.home:
         summary.append("packed lunches")
-    if e.interest and e.tasting:
+    if e.interest and e.tasting and not f.get("interest"):
         summary.append("tasting interest")
     if e.gap:
         summary.append("coverage gap reported")
@@ -57,6 +62,14 @@ def commercial(e: Evidence):
         summary.append("price objection")
     if e.contribution:
         summary.append("employer contribution discussed")
+    for key,label in (("provider","external lunch provider"),("switching","exploring alternatives"),("menu","menu requested")):
+        if f.get(key):
+            summary.append(label)
+    for key in ("frequency","pain","cuisine","meal","price","expected"):
+        if f.get(key) and not (key=="price" and e.price):
+            summary.append(f"{key.title()} · {f[key]['value']}")
+    if f.get("interest"):
+        summary.append(f["interest"]["value"]+" interest")
     if e.refused or e.stopped:
         summary.append("role-player declined")
     question = ("How many colleagues would choose a provided lunch on a typical office day?"

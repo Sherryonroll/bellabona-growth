@@ -134,3 +134,67 @@
 @media(max-width:380px) {
   .s7 #dates { grid-template-columns:repeat(3,minmax(0,1fr)) }
 }
+.s7 .gates { margin-top:12px }
+.s7 .gates div { min-height:32px; padding-block:5px }
+.s7 .needs { color:#873d1e }
+.s7 .edit7 { display:grid; grid-template-columns:minmax(0,1fr) minmax(108px,.6fr); gap:8px }
+.s7 .edit7 :is(input,select) { width:100%; min-height:44px }
+.assessment7 #selection { display:grid; gap:3px; margin:12px 0 0; line-height:1.35 }
+.assessment7 #selection strong { font-size:1.21rem; font-variant-numeric:tabular-nums }
+.assessment7 #selection small { margin:0; color:var(--active); font-size:var(--small) }
+.assessment7 .calendar h2 { display:flex; align-items:center; gap:7px; font-size:1rem }
+.assessment7 .calendar .heading { flex-wrap:wrap }
+.assessment7 .calendar summary { padding:9px 0 }
+.assessment7 .calendar details { margin-top:7px; padding-top:3px }
+.assessment7 #signals { display:flex; flex-wrap:wrap; gap:8px 14px; margin:13px 0 8px; font-size:var(--small); color:var(--muted) }
+.assessment7 #signals .heard { font-weight:750; color:var(--active) }
+.assessment7 .campaign { grid-template-columns:1fr minmax(200px,32%); display:grid }
+.assessment7 .scope { padding:14px 0 14px 20px }
+.assessment7 .scope p { display:none }
+.assessment7 .scope h1 { font-size:1.58rem }
+.assessment7 .private { margin:4px 0 0 }
+.assessment7 .skyline { max-height:102px }
+.assessment7:has(#planner:not([hidden])) { grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr); align-items:start }
+.assessment7 > * { grid-column:1/-1 }
+.assessment7:has(#planner:not([hidden])) .station { display:contents }
+.assessment7:has(#planner:not([hidden])) .booth { grid-area:2/1; gap:10px }
+.assessment7:has(#planner:not([hidden])) .scenario { grid-area:3/1 }
+.assessment7:has(#planner:not([hidden])) .provider { grid-area:4/1 }
+.assessment7:has(#planner:not([hidden])) #s7 { grid-area:2/2/5/3; align-self:start; position:sticky; top:12px }
+.assessment7:has(.calendar details[open]#chooseSlot) #s7 { position:static }
+.assessment7 .identity { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:2px 12px; align-items:center; padding:6px 0; text-align:left }
+.assessment7 .identity .emblem { grid-row:1/3 }
+.assessment7 .identity #timer { grid-column:3; grid-row:1/3 }
+.assessment7 .controls:has(#end:not(:disabled)) #start { display:none }
+.assessment7 .identity h3 { font-size:1.21rem }
+.assessment7 .identity .emblem { width:46px; height:46px; border-radius:50%; margin:4px; box-shadow:none }
+.assessment7 .identity .emblem svg { width:24px }
+.assessment7 .identity small { grid-column:1/-1 }
+.assessment7 .booth .controls { justify-content:flex-start }
+.assessment7 .booth #callStatus { text-align:left }
+.assessment7 .booth .transcript { min-height:50px }
+.assessment7 #turns { max-height:145px }
+.assessment7 .provider dl { grid-template-columns:1fr }
+.assessment7 #error:not(:empty) { grid-row:1; z-index:2; place-self:end; max-width:55% }
+@media(max-width:760px) {
+  .assessment7:has(#planner:not([hidden])) { grid-template-columns:minmax(0,1fr) }
+  .assessment7 .skyline { display:none }
+  .assessment7 .campaign { grid-template-columns:1fr }
+  .assessment7 .scope { padding:10px 14px }
+  .assessment7:has(#planner:not([hidden])) #s7 { grid-area:2/1; z-index:2; top:0 }
+  .assessment7:has(#planner:not([hidden])) .booth { grid-area:3/1 }
+  .assessment7:has(#planner:not([hidden])) .scenario { grid-area:4/1 }
+  .assessment7:has(#planner:not([hidden])) .provider { grid-area:5/1 }
+  .assessment7 .calendar { padding:10px 14px }
+  .assessment7 .calendar:has(#chooseSlot:not([open])) #selection { margin-top:6px; padding:8px 10px }
+  .assessment7 #selection strong { font-size:1rem }
+  .assessment7 #selection span { font-size:var(--small) }
+  .assessment7 .calendar details { margin-top:4px; padding:0 }
+  .assessment7 .calendar summary { padding:10px 0 }
+  .assessment7 .station button { padding-inline:9px }
+  .assessment7 #error:not(:empty) { max-width:none; grid-row:auto }
+  .assessment7:has(#cues[open]) #s7 { position:static }
+  .assessment7 .identity { gap:6px }
+  .assessment7 :focus { scroll-margin-top:245px }
+}
+@media(max-height:500px) { .assessment7:has(#planner:not([hidden])) #s7 { position:static } }

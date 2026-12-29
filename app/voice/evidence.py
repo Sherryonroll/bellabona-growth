@@ -3,7 +3,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from .provider import Turn
-from .language import clock_text, continuation, full_date, numbers, speech
+from .language import affirmative, clock_text, continuation, full_date, numbers, speech
 
 WITHDRAW = re.compile(r"\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don't record|"
                       r"delete (?:this |the |my )?recording|i (?:do not|don't) consent|no more recording|"
@@ -82,6 +82,8 @@ class Evidence(BaseModel):
     corrections: list[str] = Field(default_factory=list)
     flagged: list[int] = Field(default_factory=list)
     responses: dict[str,int] = Field(default_factory=dict)
+    facts: dict = Field(default_factory=dict)
+    clarify: list[str] = Field(default_factory=list)
 
 
 def appointment(e, turn, n, s):
@@ -106,7 +108,9 @@ def appointment(e, turn, n, s):
         return
     date,clock=next(iter(dates),None),next(iter(times),None)
     if date and normalized(date)!=normalized(e.date or ""):
-        if e.date:
+        previous=(e.date or "").split(", ")[-1]
+        refined=date.split(", ")[-1]
+        if e.date and previous!=refined and not re.fullmatch(re.escape(previous)+r" 20\d\d",refined):
             e.corrections.append(f"Date changed from {e.date} (turn {e.date_turn}) to {date} (turn {n})")
             e.clock=e.time_turn=e.berlin_turn=None
         e.date,e.date_turn,e.accepted=date,n,None
@@ -121,20 +125,21 @@ def appointment(e, turn, n, s):
     if turn.role=="user":
         if re.search(r"\b(?:maybe|if|unless|tentative|not|instead|change|move|actually|rather|but|check|possibly|pending|subject to|need to|can't|cannot)\b",s) or "?" in s:
             e.accepted=None
-        elif re.fullmatch(r"(?:yes|yeah|yep|exactly)(?:[,.! ]+(?:yes|yeah|exactly|correct))*[.! ]*",s):
+        elif affirmative(s):
             e.accepted=n
         elif (re.match(r"^(?:(?:yes[, ]+)?(?:i |we )?(?:accept|confirm|agree)\b|that works\b|agreed\b)",s)
               or re.match(r"^yes\b",s) and (kind or date or clock or s.strip(" .!")=="yes")):
             e.accepted=n
 
 
-def quantities(e, text, n, last):
+def quantities(e, text, n):
+    """Identify explicit labels. Only the contextual pass resolves bare corrections."""
     if "?" in text or re.search(
             r"\b(?:less than|more than|between|or|global(?:ly)?|worldwide|used to|last year|supplier|client)\b"
             r"|\d\s*[-–]\s*\d",text):
-        return last
+        return
     if re.search(r"\b(?:if|imagine|might|would|could|maybe)\b",text):
-        return last
+        return
     text=re.sub(r"\b(actually|correction|i meant),\s*",r"\1 ",text)
     for part in re.split(r"[,;](?!\d)|\b(?:and|but|with)\b",text):
         if NEGATIVE.search(part) or FUTURE.search(part):
@@ -154,8 +159,6 @@ def quantities(e, text, n, last):
                 field="employees"
             elif re.search(ONSITE+r"\s*(?:is|:|we have)?\s*$",before):
                 field="attendance"
-            elif len(hits)==1 and re.search(r"\b(?:actually|correction|make that|i meant)\s*[:,]?\s*$",before) and not after.strip():
-                field=last
             if not field:
                 continue
             value=int(match[1])
@@ -165,8 +168,6 @@ def quantities(e, text, n, last):
                 e.corrections.append(f"{field.title()} changed from {old} (turn {getattr(e,ref)}) to {value} (turn {n})")
             setattr(e,field,value)
             setattr(e,ref,n)
-            last=field
-    return last
 
 
 def arrangements(e, text, n, prior):
@@ -210,7 +211,6 @@ def arrangements(e, text, n, prior):
 
 def identify(turns: list[Turn]) -> Evidence:
     e=Evidence()
-    last=None
     fragment=""
     for n,t in enumerate(turns,1):
         s=speech(normalized(t.content))
@@ -244,7 +244,7 @@ def identify(turns: list[Turn]) -> Evidence:
                 e.accepted=previous_acceptance
         fragment=continuation(previous,s) if previous else s
         for sentence in re.split(r"(?<!\d)[.!]+|\.(?=\s|$)",fragment):
-            last=quantities(e,numbers(sentence),n,last)
+            quantities(e,numbers(sentence),n)
             for part in re.split(r"\b(?:but|however)\b",sentence):
                 if re.search(r"\b(?:contribut\w*|subsid\w*|(?:employer|company).{0,12}pay (?:part|a share))\b",part) and not NEGATIVE.search(part):
                     e.contribution=n
@@ -258,4 +258,6 @@ def identify(turns: list[Turn]) -> Evidence:
                     e.price=n
                 if re.search(r"\b(?:we are|we're|i am|i'm) interested\b",part):
                     e.interest=n
+    from .context import enrich
+    enrich(e,turns)
     return e

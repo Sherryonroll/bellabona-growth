@@ -123,7 +123,11 @@ class Store:
         return row, data
 
     def commit(self, scope, cmd, owner):
-        fp = digest(cmd.model_dump(mode="json"))
+        decision_body=cmd.model_dump(mode="json")
+        for field in ("details","sources"):
+            if not decision_body["corrections"].get(field):
+                decision_body["corrections"].pop(field,None)
+        fp = digest(decision_body)
         with self.connect(scope) as db:
             row, data = self.case(db,cmd.id,True)
             if row["request"] != cmd.key or row["revision"] != cmd.revision:
@@ -138,6 +142,19 @@ class Store:
             if not cmd.approved:
                 raise Problem(409,"approval","Human approval required.")
             changes = cmd.corrections.model_dump(exclude_none=True)
+            sources=changes.get("sources",{})
+            if (set(sources)!=set(changes).intersection({"employees","attendance"}) or
+                    any(turn not in data.get("user_turns",[]) for turn in sources.values())):
+                raise Problem(409,"source","Cite the buyer turn for each workplace figure.")
+            for name,edit in changes.get("details",{}).items():
+                if data["stopped"] and name in ("next","interest"):
+                    raise Problem(409,"action","A refusal closes the opportunity.")
+                if edit["turn"] not in data.get("user_turns",[]):
+                    raise Problem(409,"source","Cite an eligible buyer turn for each correction.")
+                if name=="next" and edit["value"] not in (
+                    "Check menu options","Clarify attendance","Review affordability","Compare lunch arrangements",
+                    "Verify commercial requirements","Review catering coverage"):
+                    raise Problem(409,"action","Choose an internal review action.")
             if cmd.book:
                 proof = data["proof"]
                 if (not proof or data.get("blocked") or data["stopped"] or not row["valid"]

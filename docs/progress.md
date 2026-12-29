@@ -1,8 +1,18 @@
 # Sprint progress
 
-**Current status · 29 December 2026** — S0 through [S6](https://github.com/Sherryonroll/bellabona-growth/commit/42f09b74ed63378e9804cffac8de94f1b99ff2a9) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7 awaits review. See [handover](HANDOVER.md).
+**Current status · 29 December 2026** — S0 through [S7](https://github.com/Sherryonroll/bellabona-growth/commit/24ac56784cd11f2b4f8a5d3ccb14a28c3a266e92) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7.1 awaits human review. See [handover](HANDOVER.md).
 
-## S7 · Simulated booking and commercial CRM · Replacement review pending
+## S7.1 · Natural conversation review · Patch pending
+
+- The final transcript now supports contextual quantities, frequency, current catering, switching, preferences, cost concerns and interest. The private CRM separates original statements, cited operator corrections, commercial hypotheses and internal actions. Corrections cannot supply appointment proof.
+- A compact test calendar stays beside desktop controls and above mobile controls. Captions are provisional. The operator sees final evidence by field. Booking still needs a single complete readback including weekday and year, a clear timely reply, fresh availability, human approval and a verified transaction.
+- Both private historical replays remain unbooked. The integrated rehearsal lacked an explicit year. Proving both objections, a complete new readback, agreement and the resulting booking in a genuine integrated session still requires separate permission.
+- On 12 reserved fictional conversations the patch found 17 of 19 labeled facts with one unsupported value. A supplier and a corrected count were missed. The local model added no validated facts. Deterministic extraction remains the default. These short authored examples cannot establish unseen live accuracy.
+- Pre-finalization review traced the two misses to a same-turn overwrite and incomplete supplier wording. Context now resolves bare revisions, retains the changed field and recognizes a supplier actively providing workplace meals. Ambiguous spoken years require clarification. All 28 inspected examples now match their labels on regression replay. The original held-out result above remains the evaluation of the earlier version. A fresh independent evaluation is still needed for the revised rules.
+- The review summary lists each tasting interest and pricing objection once. The isolated booking and voice database suites, privacy checks and mocked browser workflows passed. Neither historical call produced booking proof.
+- Offline verification covered Python and Node, isolated ledger and booking stages, encrypted playback, refusal, withdrawal, duplicate prevention, browser recovery, CRM refresh and four responsive layouts. No provider change. The private prompt proposal needs separate review. Keep all existing holds.
+
+## S7 · Simulated booking and commercial CRM · Finalized at 24ac567
 
 - **CRM appointment visibility.** Booked rows show the Berlin appointment date, time and type above the company, persona and commercial status. Creation time is secondary. Upcoming appointments filters before pagination, earliest first. The selected review stays open during refresh. A brief notice identifies new arrivals.
 - Reproduced two otherwise matching tastings at 09:00 and 09:30 with synthetic staging data. Chromium in a US time zone verified Berlin display, keyboard selection, two-tab arrival, filtering, restart and four layouts. PostgreSQL checks excluded past, withdrawn, unbooked and out-of-scope records. No schema migration or changes to operator appointments.

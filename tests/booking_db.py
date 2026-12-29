@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from app.booking.calendar import Calendar
 from app.booking.outcome import derive, fixture
-from app.booking.routes import Approval
+from app.booking.routes import Approval, Changes
 from app.booking.storage import Store
 from app.core import Problem
 
@@ -41,6 +41,11 @@ def run():
         assert blocked(db.get,other,a.id,None,actor) == "missing"
         assert blocked(db.commit,other,a,actor) == "missing"
     assert blocked(db.commit,scope,a,"wrong") == "owner"
+    for change in (Changes(attendance=42),Changes(attendance=42,sources={"attendance":2})):
+        assert blocked(db.commit,scope,a.model_copy(update={"corrections":change}),actor) == "source"
+    for turn in (2, 200):
+        invalid = Changes(details={"provider":{"value":"External", "turn":turn}})
+        assert blocked(db.commit,scope,a.model_copy(update={"corrections":invalid}),actor) == "source"
     expired = a.model_copy(update={"id":uuid4(),"key":uuid4()})
     with db.connect(scope) as conn:
         conn.execute("""insert into cases(workspace,campaign,id,source,revision,request,expires,payload)

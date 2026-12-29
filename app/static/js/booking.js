@@ -48,10 +48,60 @@ function releaseAudio() {
   audioURL=null
 }
 window.addEventListener('pagehide',releaseAudio)
+function selection(type) {
+  const box=$('selection')
+  box.replaceChildren()
+  if(selected) {
+    node(box,'strong',type+' · '+when(selected,{hour:'2-digit',minute:'2-digit'}))
+    node(box,'span',when(selected,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))
+    node(box,'small','Proposed · Not held · Europe/Berlin')
+    node(box,'small','Available at last check')
+  } else {
+    node(box,'strong',type+' · Choose a slot')
+    node(box,'small','Europe/Berlin · 30 minutes · No reservation')
+  }
+  $('chooseSlot').querySelector('summary').textContent=selected?'Change time or type':'Choose a time'
+}
+
+function captions(turns=[]) {
+  // Informational only. Partial ASR is never sent to the booking API.
+  const agent=turns.findLastIndex(t=>t.role==='agent' && /tasting|demo|berlin|\byear\b|\b20\d\d\b/i.test(t.content))
+  const a=turns[agent]?.content.toLowerCase()||''
+  const reply=turns[agent+1]
+  const fields={
+    'Type':/\b(tasting|demo|demonstration)\b/.test(a),
+    'Date':/\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/.test(a) &&
+      /\b(\d{1,2}(st|nd|rd|th)?|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[a-z]+teenth|twentieth|thirtieth)\b/.test(a),
+    'Year':/\b(20\d\d|twenty twenty|two thousand)\b/.test(a),
+    'Time':/\d:\d\d|\b(am|pm|o.clock|morning|afternoon|evening|noon)\b/.test(a),
+    'Berlin time':/berlin (local )?time/.test(a)
+  }
+  fields['Readback']=Object.values(fields).every(Boolean)
+  fields['Assent']=fields.Readback && reply?.role==='user' && /^(yes|yeah|exactly|i confirm|that's correct|that works for me)([.,! ]+(i confirm|exactly|let's do that))?[.! ]*$/i.test(reply.content.trim()) &&
+    !turns.slice(agent+2).some(t=>t.role==='user')
+  const missing=Object.keys(fields).filter(key=>!fields[key])
+  $('cues').querySelector('summary').textContent=agent<0?'Readback checklist':
+    missing.length?'Provisional · Check '+missing.slice(0,2).join(' & '):'Provisional · Verify after call'
+  const box=$('signals')
+  box.replaceChildren()
+  for(const [label,seen] of Object.entries(fields)) {
+    const line=node(box,'span',(seen?'✓ ':'○ ')+label,seen?'heard':'')
+    line.title=seen?'Heard in provisional captions':'Check verbally'
+  }
+}
+
+const labels={frequency:'Attendance pattern',arrangement:'Lunch arrangement',provider:'External provider',
+  satisfaction:'Satisfaction',pain:'Pain point',cuisine:'Cuisine',meal:'Meal preference',price:'Price concern',
+  contribution:'Employer share',employee_share:'Employee share',budget:'Budget',interest:'Interest',
+  objection:'Objection classification',next:'Next action'}
+const actions=['Check menu options','Clarify attendance','Review affordability','Compare lunch arrangements',
+  'Verify commercial requirements','Review catering coverage']
+
 function choose() {
   const type=$('example').value
   const needed = ['Tasting','Demo'].includes(type)
   $('calendar').hidden = !needed
+  if (!practice) return selection(type)
   $('selection').textContent = needed ? selected ?
     type+' · '+when(selected)+' Berlin' : 'Choose an available time.' : 'Review only · No appointment'
   if (practice) $('generate').disabled = needed && !selected
@@ -62,6 +112,10 @@ function drawTimes() {
   for (const cell of slots.filter(s=>s.date===day)) {
     const b = button($('times'),cell.time,()=>{
       selected=cell.slot
+      if (!practice) {
+        $('chooseSlot').open=false
+        $('chooseSlot').querySelector('summary').focus({preventScroll:true})
+      }
       for (const other of $('times').children) other.setAttribute('aria-pressed',String(other===b))
       choose()
     })
@@ -105,10 +159,12 @@ async function availability() {
 
 function evidence(el,r) {
   const e=r.evidence, x=r.extra, c=r.commercial
+  const edits=r.changes?.details||{}, original=r.facts||{}
+  const get=(k,fallback='')=>edits[k]?.value||original[k]?.value||fallback
   const metric=node(el,'div','','workforce')
   for (const [label,name] of [['Employees','employees'],['Regularly on site','attendance']]) {
     const field=node(metric,'div')
-    node(field,'strong',r.changes?.[name] ?? e[name] ?? 'Unknown')
+    node(field,'strong',r.changes?.[name] ?? (e[name]!=null?(original[name]?.approx?'≈ ':'')+e[name]:'Unknown'))
     node(field,'span',label+(r.changes?.[name]!=null?' · corrected':''))
   }
   const meals=[e.canteen?'Canteen'+(e.closing?' closes at '+e.closing:''):null,e.home?'Packed lunches':null,
@@ -120,21 +176,28 @@ function evidence(el,r) {
     node(row,'dt',name)
     node(row,'dd',value||'Unknown')
   }
-  fact('Lunch today',meals.join(' · '))
+  if (get('provider')) meals.push(get('provider')===true?'External provider':get('provider'))
+  fact('Lunch today',get('arrangement',meals.join(' · ')))
+  for(const [k,label] of Object.entries({frequency:'Attendance pattern',current:'Using service now',expected:'Expected meals',
+    satisfaction:'Satisfaction',pain:'Pain point',cuisine:'Cuisine',meal:'Meal preference',price:'Price concern',
+    employee_share:'Employee share',objection:'Reviewed objection'})) if(get(k)) fact(label,get(k))
+  if (get('switching')) fact('Buying motivation','Considering a change')
+  if (get('menu')) fact('Request','Menu information')
   fact('Coverage',coverage+(e.infrequent?' · Infrequent late shifts':''))
-  fact('Employer share',x.contribution || (e.contribution?'Discussed · Amount unknown':null))
-  fact('Budget',x.budget)
-  fact('Authority',x.authority)
-  fact('Interest',r.stopped?'Declined':e.tasting?'Tasting discussed':e.demo?'Demo discussed':e.interest?'Interest expressed':null)
+  fact('Employer share',edits.contribution?.value || x.contribution || (e.contribution?'Discussed · Amount unknown':null))
+  fact('Budget',edits.budget?.value||x.budget)
+  fact('Authority',get('authority',x.authority))
+  fact('Interest',r.stopped?'Declined':get('interest',e.tasting?'Tasting discussed':e.demo?'Demo discussed':e.interest?'Interest expressed':null))
   node(el,'h3','Commercial hypothesis')
   node(el,'p',c.opportunity)
   node(el,'h3','Objections & responses')
-  if (!r.objections.length) node(el,'p','No verified objection.')
+  if (!r.objections.length && !edits.objection) node(el,'p','No verified objection.')
   for (const o of r.objections) {
     node(el,'strong',o.title+' · Turn '+o.turn,'issue')
     node(el,'p',o.answer ? 'Emma, turn '+o.response+' · '+o.answer : 'Response unknown')
   }
-  const missing=c.missing.filter(s=>!(s==='Total employees' && r.changes?.employees) &&
+  const resolved={'Employer contribution':'contribution','Contribution amount':'contribution','Budget amount':'budget','Meal arrangements':'arrangement','Expressed interest':'interest'}
+  const missing=c.missing.filter(s=>!edits[resolved[s]] && !(s==='Total employees' && r.changes?.employees) &&
     !(s==='Office attendance' && r.changes?.attendance!=null))
   if (missing.length) {
     node(el,'h3','Still unknown')
@@ -147,9 +210,15 @@ function evidence(el,r) {
   const details=node(el,'details')
   node(details,'summary','Evidence & corrections')
   for (const t of e.corrections) node(details,'p',t)
-  for (const [key,value] of Object.entries(r.changes||{})) node(details,'p','Human review · '+key+' changed from '+(e[key]??'unknown')+' to '+value)
+  for (const [k,v] of Object.entries(original)) node(details,'p',(labels[k]||k)+' · '+v.value+' · Turn '+v.turns.join(', '))
+  for (const [k,v] of Object.entries(edits)) node(details,'p','Human review · '+labels[k]+' → '+v.value+' · Buyer turn '+v.turn+' · '+when(r.reviewed))
+  for (const [k,value] of Object.entries(r.changes||{})) if(['employees','attendance'].includes(k)) {
+    const source=r.changes.sources?.[k]
+    node(details,'p','Human review · '+k+' changed from '+(e[k]??'unknown')+' to '+value+
+      (source?' · Buyer turn '+source:'')+' · '+when(r.reviewed))
+  }
   for (const [name,n] of Object.entries({...r.references,employees:e.employee_turn,attendance:e.attendance_turn,
-    location:e.location_turn,canteen:e.canteen,coverage:e.gap,interest:e.interest,acceptance:e.accepted})) {
+    location:e.location_turn,canteen:e.canteen,coverage:e.gap,interest:e.interest,assent:e.accepted})) {
     if (n) node(details,'p',name+' · Turn '+n)
   }
   r.turns.forEach((t,i)=>node(details,'p',(i+1)+' · '+(t.role==='user'?'Buyer':'Emma')+' · '+t.content))
@@ -197,6 +266,15 @@ function outcome(el,r) {
     node(proof,'p','Buyer · '+r.proof.agreement_text)
     if (r.blocked || !r.valid) node(block,'p',r.blocked || 'Offer expired. A fresh agreement is required.')
   } else node(block,'p',r.stopped?'Closed · No further contact':'No complete, confirmed appointment. Save the review without booking.')
+  if (r.validation && !r.saved && (!practice||r.evidence.demo||r.evidence.tasting||r.evidence.date)) {
+    const list=node(block,'dl','','facts7 gates')
+    for (const [label,v] of Object.entries(r.validation.checks)) {
+      const row=node(list,'div')
+      node(row,'dt',label)
+      node(row,'dd',v||'Missing or unclear',v?'':'needs')
+    }
+    for (const issue of r.validation.issues) node(block,'p',issue)
+  }
   node(block,'h3',r.saved?'Internal next step':'Recommended next step')
   node(block,'p',(r.saved?r.action:r.commercial.action) || 'Closed · No follow-up task')
   if (r.saved) {
@@ -252,7 +330,13 @@ function review(r,focus=true) {
 function approval(side,r) {
   const box=node(side,'details')
   node(box,'summary','Correct workplace figures')
-  const fields={}
+  const fields={}, sources={}
+  function citation(parent,label) {
+    const turn=node(node(parent,'label',label),'select')
+    node(turn,'option','Select turn').value=''
+    for (const n of r.user_turns||[]) node(turn,'option','Turn '+n).value=n
+    return turn
+  }
   for (const [label,name] of [['Employees','employees'],['Regularly on site','attendance']]) {
     const input=node(node(box,'label',label),'input')
     input.type='number'
@@ -260,6 +344,40 @@ function approval(side,r) {
     input.min=name==='employees'?1:0
     input.max=999999
     fields[name]=input
+    sources[name]=citation(box,label+' source')
+    sources[name].onchange=()=>{tick.checked=false; toggle()}
+  }
+  const commercial=node(side,'details')
+  node(commercial,'summary','Correct commercial details')
+  node(commercial,'p','Choose a field and cite a buyer turn. Check the original speech. Appointment evidence stays locked.')
+  const select=node(commercial,'select')
+  select.setAttribute('aria-label','Commercial field')
+  node(select,'option','Choose a field').value=''
+  const details={}
+  for (const [key,label] of Object.entries(labels)) {
+    if (r.stopped && ['next','interest'].includes(key)) continue
+    node(select,'option',label).value=key
+  }
+  select.onchange=()=>{
+    const k=select.value
+    if (!k || details[k]) return
+    const box=node(commercial,'div','','edit7')
+    const label=node(box,'label',labels[k])
+    const value=node(label,k==='next'?'select':'input')
+    if(k==='next') {
+      node(value,'option','Choose action').value=''
+      for(const action of actions) node(value,'option',action)
+    } else {
+      value.maxLength=96
+      value.placeholder=r.facts?.[k]?.value||'Review value'
+    }
+    const turn=citation(box,'Buyer turn')
+    value.oninput=turn.onchange=()=>{tick.checked=false; toggle()}
+    details[k]={value,turn}
+    select.value=''
+    tick.checked=false
+    toggle()
+    value.focus()
   }
   const check=node(side,'label','','agree7')
   const tick=node(check,'input')
@@ -272,7 +390,8 @@ function approval(side,r) {
   function freeze(value) {
     pending=value
     tick.disabled=value
-    for(const field of Object.values(fields)) field.disabled=value
+    for(const part of commercial.querySelectorAll('input,select')) part.disabled=value
+    for(const field of [...Object.values(fields),...Object.values(sources)]) field.disabled=value
     for(const b of side.querySelectorAll('button:not(.text7)')) b.disabled=value
     toggle()
   }
@@ -306,7 +425,28 @@ function approval(side,r) {
     const corrections={}
     for (const [name,field] of Object.entries(fields)) {
       if (!field.checkValidity()) { box.open=true;field.reportValidity();return }
-      if (field.value!=='') corrections[name]=Number(field.value)
+      if (field.value==='') continue
+      if (!sources[name].value) {
+        box.open=true
+        notice('Choose the buyer turn supporting the corrected figure.')
+        sources[name].focus()
+        return
+      }
+      corrections[name]=Number(field.value)
+      corrections.sources??={}
+      corrections.sources[name]=Number(sources[name].value)
+    }
+    for (const [k,pair] of Object.entries(details)) {
+      const value=pair.value.value.trim()
+      if(!value) continue
+      if(!pair.turn.value) {
+        commercial.open=true
+        notice('Choose the buyer turn supporting '+labels[k]+'.')
+        pair.turn.focus()
+        return
+      }
+      corrections.details??={}
+      corrections.details[k]={value,turn:Number(pair.turn.value)}
     }
     const body={id:r.id,key:r.key,revision:r.revision,approved:true,book,corrections}
     if (book) Object.assign(body,{slot:r.proof.slot,kind:r.proof.kind})
@@ -363,6 +503,11 @@ async function start() {
 
 function setup() {
   if (practice) paintCity('Nuremberg')
+  else {
+    captions()
+    if (matchMedia('(max-width:760px)').matches) $('cues').open=false
+    window.addEventListener('booking-captions',event=>captions(event.detail))
+  }
   $('reloadSlots').onclick=availability
   $('example').onchange=choose
   if (practice) $('generate').onclick=start

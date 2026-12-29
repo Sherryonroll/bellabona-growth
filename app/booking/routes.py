@@ -1,10 +1,12 @@
 """Only an explicit assessment launcher can add scheduling to a pilot session."""
 import asyncio
+import re
 from datetime import datetime
 from uuid import UUID, uuid5
+from typing import Literal
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
 
 from ..core import Problem
 from ..voice.provider import Persona
@@ -31,7 +33,26 @@ class Lookup(Input):
     key: UUID | None = None
 
 
+class Revision(Input):
+    value: str = Field(min_length=1,max_length=96,pattern=r"^[\p{L}\p{N}€][\p{L}\p{N}€ .,'’&()/–-]*$")
+    turn: StrictInt = Field(ge=1,le=300)
+
+    @field_validator("value")
+    @classmethod
+    def commercial_only(cls, value):
+        if re.search(r"\b(?:book\w*|reserv\w*|confirm\w*|appointment\w*|agreed|accepted|qualified|"
+                     r"schedule\w*|20\d\d|https?|www|ignore|instructions?)\b|\d{6}|\w+\.\w{2,}", value, re.I):
+            raise ValueError("Use a commercial observation only.")
+        return value.strip()
+
+
+Editable=Literal["frequency","arrangement","provider","satisfaction","pain","cuisine","meal",
+                 "price","contribution","employee_share","budget","interest","objection","next"]
+
+
 class Changes(Input):
+    sources: dict[Literal["employees","attendance"],StrictInt] | None = None
+    details: dict[Editable,Revision] | None = None
     employees: StrictInt | None = Field(default=None, ge=1, le=999999)
     attendance: StrictInt | None = Field(default=None, ge=0, le=999999)
 

@@ -1,8 +1,12 @@
 # Bella&Bona Growth OS handover
 
-**29 December 2026 · S6 finalized at 42f09b7 · S7 awaiting review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
+**29 December 2026 · S7 finalized at 24ac567 · S7.1 awaiting human review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
 
-**Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2, Willa and Tell-1 unchanged on draft V0. Both failed starts and the completed role-play are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
+**Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2, Willa and Tell-1 unchanged on draft V0. Both failed starts and both completed role-plays are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
+
+## S7.1 · Correction review
+
+The integrated attempt exposed missed contextual answers and a missing appointment year. Keep both historical outcomes unbooked and encrypted. Use the [operator guide](booking.md) for proposed slots, provisional cues, final evidence, cited corrections and human approval. Confirm all workforce corrections against original speech. Two previously missed cases now pass on replay after focused fixes. Treat this set as regression coverage only. Use new examples for any generalization claim. The runtime remains deterministic. The private prompt proposal, application finalization and a new integrated rehearsal each require separate authorization. Neither replacement instructions nor offline examples demonstrate live performance.
 
 ## Sprint 7 · Booking and commercial CRM
 
@@ -26,7 +30,7 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 | Build | Required outcome | State |
 |---|---|---|
 | 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S4 finalized, 28 workplaces, at least 22 short |
-| 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | S5 in review. Two draft sequences, eight held previews. Voice and booking pending |
+| 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | S5–S7 finalized. Preserve outreach holds. Combined objections and a genuine approved voice-to-booking receipt remain open |
 | 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Planned |
 | 4 | Public calculator showing value first, validated fictional name, company, work email and headcount, one CRM enquiry and automatic task | Deployed |
 

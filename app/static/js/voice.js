@@ -284,7 +284,10 @@ function renderReview(result) {
   if (e.restaurants) add('facts','Shift meals from restaurants' + ref(e.restaurants))
   if (e.cook) add('facts','Employees prepare food' + ref(e.cook))
   if (e.home) add('facts','Lunch brought from home' + ref(e.home))
-  if (!e.canteen && !e.possible_canteen && !e.home && !e.restaurants) add('facts','Meal arrangements unknown')
+  if (!e.canteen && !e.possible_canteen && !e.home && !e.restaurants && !e.facts?.provider && !e.facts?.arrangement) add('facts','Meal arrangements unknown')
+  for (const [k,v] of Object.entries(e.facts||{})) {
+    if (!['employees','attendance'].includes(k)) add('facts',k.replace('_',' ')+' · '+(v.value===true?'reported':v.value)+ref(v.turns.at(-1)))
+  }
   if (e.gap) add('facts','Uncovered meal hours' + ref(e.gap))
   if (e.interest) add('facts','Interest expressed' + ref(e.interest) + (e.uncertain_interest ? ' · verify tasting wording' : ''))
   if (e.stopped) add('facts','Refusal · conversation stopped' + ref(e.refused))
@@ -293,7 +296,7 @@ function renderReview(result) {
   for (const [k,label] of [['canteen','Canteen'],['price','Cost concern'],['contribution','Employer contribution']]) {
     const key = k==='canteen' && e.canteen_objection ? 'canteen_objection' : k
     if (!e[key]) {
-      add('objections',label + (k==='contribution' ? ' · not established' : ' · not raised'))
+      add('objections',k==='price' && e.facts?.price ? 'Affordability requirement · check payer' : label + (k==='contribution' ? ' · not established' : ' · not raised'))
       continue
     }
     const detail = key==='canteen_objection' ? ' · challenged need' : k==='canteen' ? ' · mentioned' : ' · raised'
@@ -310,7 +313,7 @@ function renderReview(result) {
   add('appointment',e.tasting ? 'Tasting' + ref(e.tasting) : e.demo ? 'Demo' + ref(e.demo) : 'No type proposed')
   if (e.date) add('appointment',e.date + (e.year ? '' : ' · year not stated') + ref(e.date_turn))
   if (e.clock) add('appointment',e.clock + (e.berlin_turn ? ' Berlin time' : ' · timezone unknown') + ref(e.time_turn))
-  add('appointment',(e.accepted ? 'Explicit acceptance' + ref(e.accepted) : 'No explicit acceptance') + ' · No booking')
+  add('appointment',(e.accepted ? 'Assent heard' + ref(e.accepted) : 'No clear assent') + ' · Original conversation only')
   display('opportunity',c.opportunity)
   display('missing',c.missing.join(' · ') || 'Verify details against the transcript.')
   display('action',c.action)
@@ -327,6 +330,7 @@ async function liveText(ticket) {
     const packet = await (await request('/captions',{review:ticket}, AbortSignal.timeout(3500))).json()
     if (!inProgress || ticket !== review) return
     if (packet.turns.length) renderTurns(packet.turns)
+    if (el('signals')) window.dispatchEvent(new CustomEvent('booking-captions',{detail:packet.turns}))
     const userTurns = packet.turns.filter(t => t.role === 'user')
     if (packet.status === 'withdraw' || userTurns.some(t => /\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don['’]t record|delete (?:this |the |my )?recording|i (?:do not|don['’]t) consent|no more recording)\b/i.test(t.content))) return discard()
     if (packet.status === 'refuse' || userTurns.some(t => /^\s*stop[.! ]*$|\b(?:no[ ,]+(?:thanks|thank you)|please stop|not interested|end (?:this |the )?call|stop calling|goodbye|leave me alone|i decline)\b/i.test(t.content))) {

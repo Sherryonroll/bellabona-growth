@@ -6,7 +6,7 @@ from ..core import Problem
 from ..voice.evidence import identify, normalized, withdrawn, UNTRUSTED
 from ..voice.provider import COMPANY, Turn
 from ..voice.review import commercial
-from .calendar import BERLIN, proof
+from .calendar import BERLIN, appointment_check
 
 Example = Literal["Tasting", "Demo", "Interested", "Declined", "Covered", "Pricing", "Incomplete", "Discovery", "Completed", "Verification"]
 
@@ -68,7 +68,10 @@ def derive(turns, persona, *, live=None):
     e = live.evidence if live else identify(turns)
     c = commercial(e)
     stopped = bool(e.stopped or e.refused)
-    agreed = proof(turns, e, live=bool(live))
+    validation=appointment_check(turns,e,live=bool(live))
+    agreed=validation.pop("proof")
+    if live and live.review_flags:
+        validation["issues"].extend(live.review_flags)
     extra, refs = {}, {}
     for n, t in enumerate(turns, 1):
         if t.role != "user" or UNTRUSTED.search(normalized(t.content)):
@@ -118,6 +121,11 @@ def derive(turns, persona, *, live=None):
         c["missing"] = [s for s in c["missing"] if s != "Decision authority"]
     if extra.get("covered"):
         c["missing"] = [s for s in c["missing"] if s != "Uncovered shifts"]
+    for field in ("contribution","budget"):
+        if field in e.facts and field not in extra:
+            extra[field]=e.facts[field]["value"]
+            refs[field]=e.facts[field]["turns"][-1]
+    c["missing"].extend(e.clarify)
     if not extra.get("contribution"):
         c["missing"].append("Contribution amount")
     if status in ("Appointment interest","Awaiting appointment confirmation","Verification required") and not agreed:
@@ -132,6 +140,11 @@ def derive(turns, persona, *, live=None):
             reply = next((i for i,t in enumerate(turns[idx:],idx+1) if t.role=="agent"), None)
             objections.append(dict(title=title, turn=idx, response=reply,
                                     answer=turns[reply-1].content[:360] if reply else None))
+    if e.facts.get("price",{}).get("value")=="sensitive" and not e.price:
+        idx=e.facts["price"]["turns"][-1]
+        reply=next((i for i,t in enumerate(turns[idx:],idx+1) if t.role=="agent"),None)
+        objections.append(dict(title="Price sensitivity",turn=idx,response=reply,
+                               answer=turns[reply-1].content[:360] if reply else None))
     objections.sort(key=lambda item: item["turn"])
     if agreed:
         for key in ("readback", "agreement"):
@@ -141,7 +154,8 @@ def derive(turns, persona, *, live=None):
     return dict(schema="build2.commercial.v1", source_schema="build2.voice.outcome.v2" if live else "synthetic.turns.v1",
                 company=COMPANY, persona=persona, simulation=True,
                 qualified=False, send_allowed=False, acquisition_kpi_credit=0, origin="live" if live else "synthetic",
-                evidence=e.model_dump(), extra=extra, references=refs, commercial=c, objections=objections,
+                user_turns=[i for i,t in enumerate(turns,1) if t.role=="user" and not UNTRUSTED.search(normalized(t.content))],
+                validation=validation, facts=e.facts, evidence=e.model_dump(), extra=extra, references=refs, commercial=c, objections=objections,
                 proof=agreed, status=status, stopped=stopped, duration_ms=live.duration_ms if live else None,
                 cost_cents=live.cost_cents if live else None, recording=bool(live and live.recording_available),
                 turns=[] if live else [dict(role=t.role,content=t.content) for t in turns])
@@ -158,7 +172,14 @@ def decision(data, changes, book):
     action = data["commercial"]["action"]
     parts = [f"{employees} employees" if employees else "Workforce unknown",
              f"{attendance} regularly on site" if attendance is not None else "Attendance unknown"]
-    if e["canteen"]:
+    edits=changes.get("details",{})
+    facts={**data.get("facts",{}),**edits}
+    for key in ("frequency","current","expected","provider","arrangement","pain","satisfaction","cuisine","meal",
+                "switching","menu","price","objection","interest","contribution","employee_share","budget","authority"):
+        if key in facts:
+            value=facts[key]["value"]
+            parts.append(key.replace("_"," ").capitalize()+(" · "+str(value) if value is not True else " requested" if key=="menu" else " reported"))
+    if e["canteen"] and "arrangement" not in edits:
         parts.append("existing canteen" + (" closing at "+e["closing"] if e["closing"] else ""))
     if e["gap"]:
         parts.append("coverage gap reported")
@@ -166,7 +187,7 @@ def decision(data, changes, book):
         parts.append("full coverage reported")
     if e["home"]:
         parts.append("packed lunches")
-    if e["price"]:
+    if e["price"] and "price" not in facts:
         parts.append("pricing concern")
     if book:
         proposal = data["proof"]
@@ -179,4 +200,6 @@ def decision(data, changes, book):
         parts.append(proposal["label"])
     elif data["stopped"] or (data["extra"].get("covered") and not e["gap"]):
         action = None
+    if action and "next" in edits:
+        action=edits["next"]["value"]
     return status, action, " · ".join(parts + [status])

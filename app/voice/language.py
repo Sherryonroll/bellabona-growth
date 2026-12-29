@@ -32,7 +32,33 @@ DATE_PHRASE = re.compile(
     rf"\b(?:({DAY})[, ]+)?({MONTH}) (?:the )?((?:twenty[ -]|thirty[ -])?(?:{'|'.join(ORDINAL)})|\d{{1,2}}(?:st|nd|rd|th)?|{PAIR})\b(?:,? (20\d\d))?", re.I)
 
 
+def calendar_words(text):
+    """Normalize explicit years and ordinal dates, without supplying absent parts."""
+    text=text.lower()
+    def year(m):
+        suffix=numbers(m[1].removeprefix("oh "))
+        if m[0].startswith("twenty ") and not m[0].startswith("twenty oh ") and m[1] in UNITS[:10]:
+            return m[0]  # "twenty seven" is ambiguous, unlike "twenty oh seven".
+        return f"20{int(suffix):02}" if suffix.isdigit() else m[0]
+    text=re.sub(rf"\b(?:twenty (?:oh )?|two thousand (?:and )?)({PAIR})\b(?=,? (?:at|around|by|from)|[,.?!]|$)",
+                year,text)
+    ordinal=rf"(?:twenty[ -]|thirty[ -])?(?:{'|'.join(ORDINAL)})|\d{{1,2}}(?:st|nd|rd|th)?"
+    text=re.sub(rf"\b(?:the )?({ordinal}) (?:of )?({MONTH})\b",r"\2 \1",text,flags=re.I)
+    return re.sub(r"\s*,?\s+(20\d\d)\b",r" \1",text)
+
+
+def affirmative(text):
+    if "?" in text:
+        return False
+    s=" ".join(re.sub(r"[!.,]+"," ",text.lower().replace("’","'")).split())
+    return bool(re.fullmatch(
+        r"(?:(?:yes|yeah|yep)(?: (?:exactly|correct|yes|yeah|i confirm(?: (?:the |that )?"
+        r"(?:appointment|tasting|demo|demonstration))?|let's do that|that works|that's correct))*"
+        r"|exactly|correct|that's correct|that is correct|agreed|that works for me|i confirm)",s))
+
+
 def full_date(text):
+    text=calendar_words(text)
     matches = list(DATE_PHRASE.finditer(text))
     if len(matches) != 1:
         return None
@@ -53,7 +79,9 @@ def clock_text(text):
     text = re.sub(r"\bin the (?:afternoon|evening)\b","PM",text,flags=re.I)
     text = re.sub(r"\bin the morning\b","AM",text,flags=re.I)
     text = re.sub(r"\b([ap])\.?m\.?(?=\s|$|[,?])",lambda m:m[1].upper()+"M",text,flags=re.I)
-    return numbers(text)
+    text=re.sub(r"\s+o['’ ]?clock\b","",text,flags=re.I)
+    text=numbers(text)
+    return re.sub(r"\bhalf past (\d{1,2})\b",r"\1:30",text,flags=re.I)
 
 
 def speech(text):
