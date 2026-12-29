@@ -1,0 +1,121 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}"><meta name="theme-color" content="#163d32">
+<title>Voice Studio · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+<link rel="preload" href="/static/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
+{% for style in ['base','dashboard','voice'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
+<script type="module" src="/static/js/voice.js"></script></head>
+<body><a class="skip" href="#main">Skip to Voice Studio</a>
+{% set prefix="/" %}{% set voice_page=true %}{% include "rail.html" %}
+<div class="workspace"><header>
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>Voice Studio</strong><span class="compact-brand">Voice Studio</span>
+<div class="conditions"><span id="origin" class="simulation">{{ icon('flask',16) }}Simulation only</span></div></header>
+<main id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
+<div class="campaign">
+  <div class="scope">
+    <h1>Voice Studio</h1>
+    <p>Prepare a fictional lunch qualification call with Emma.</p>
+    <span class="private">{{ icon('shield',16) }} Private workspace · <span id="mode">Live testing disabled</span></span>
+  </div>
+  {% include "skyline.html" %}
+</div>
+<p role="alert" id="error"></p>
+<section class="panel openSaved" id="openSaved" hidden>
+  <label for="savedCode">One-use code from the private review console</label>
+  <input id="savedCode" type="password" maxlength="24" autocomplete="off">
+  <button id="openRecording">Open saved conversation</button>
+</section>
+<section class="panel recap" id="recap" hidden aria-labelledby="recapTitle">
+  <div class="line"><h2 id="recapTitle">Commercial review</h2><strong id="source"></strong></div>
+  <p id="executive"></p>
+  <div class="recordBar">
+    <div><strong id="playbackSource" hidden></strong>
+      <p id="mediaStatus" role="status"></p></div>
+    <audio id="audio" controls hidden preload="metadata" aria-label="Private two-speaker recording"></audio>
+    <div class="controls">
+      <button class="secondary" id="listen" hidden>Load playback</button>
+      <button id="download" hidden>Download WAV</button>
+    </div>
+  </div>
+  <div class="reviewGrid">
+    <article><h3>Reported facts</h3><div id="facts"></div></article>
+    <article><h3>Objections &amp; responses</h3><div id="objections"></div></article>
+    <article><h3>Simulated appointment</h3><div id="appointment"></div></article>
+    <article><h3>Commercial hypothesis</h3><p id="opportunity"></p></article>
+    <article><h3>Still unknown</h3><p id="missing"></p></article>
+    <article><h3>Recommended review</h3><p id="action"></p><p id="question"></p></article>
+  </div>
+  <p id="notes"></p>
+  <button class="secondary" id="discard" hidden>Delete local copy</button>
+</section>
+<div class="station">
+  <section class="panel scenario">
+    <h2>{{ icon('brief') }} Role-play</h2>
+    <small>Fictional employer</small>
+    <h3>Lindenwerk Demo GmbH</h3>
+    <p>Nuremberg · Hybrid team with a late shift and an existing canteen.</p>
+    <label for="persona">Your role</label>
+    <div class="picker wide"><select id="persona">
+    {% for p in ['Office Manager','HR Manager','Finance Manager','Facilities Manager','Managing Director'] %}
+      <option>{{ p }}</option>
+    {% endfor %}
+    </select>{{ icon('down',16) }}</div>
+    <h3>Conversation focus</h3>
+    <p id="focus" aria-live="polite"></p>
+    <p>Raise both the canteen and price objections. Stop whenever you wish.</p>
+    <button class="secondary" id="review" disabled>Approve scenario</button>
+    <small id="decision" role="status">Approval applies only to this role-play.</small>
+  </section>
+  <section class="panel booth">
+    <div class="line"><h2>Conversation</h2><span class="state" id="connection">Disconnected</span></div>
+    <div class="identity">
+      <span class="emblem">{{ icon('mic',37) }}</span>
+      <h3>Emma</h3>
+      <p>Bella&amp;Bona AI sales assistant</p><output id="timer" hidden>00:00</output>
+      <small id="identity">Retell AI · Awaiting verification</small>
+    </div>
+    <div class="controls">
+      <button disabled id="start">{{ icon('mic',17) }} Start simulation</button>
+      <button class="secondary" id="mute" disabled>Mute</button>
+      <button class="secondary" id="end" disabled>End</button>
+    </div>
+    <p id="callStatus" role="status">Live testing is disabled. Your microphone is off.</p>
+    <div id="consent" hidden>
+      <label><input type="checkbox" id="microphone"> Allow microphone access</label>
+      <label><input type="checkbox" id="hosted"> Allow Retell to process my voice in the US and use WebRTC network services</label>
+      <label><input type="checkbox" id="recording"> Allow both voices and the transcript to be saved for private review, on Retell for one day and locally until deleted</label>
+      <small>Use headphones and fictional details only. Uncheck any permission to stop and discard the local copy.</small>
+    </div>
+    <div class="transcript">
+      <h3>Transcript</h3><div id="turns"><p>No conversation recorded.</p></div>
+      <p id="outcome"></p>
+      <p id="evidence"></p>
+      <button class="secondary" id="retry" hidden>Check results again</button>
+
+    </div>
+  </section>
+  <section class="panel provider">
+    <h2>{{ icon('shield') }} Retell AI</h2>
+    <dl>
+      {% for id, label, initial in [('credentials','Credentials','Checking'),('auth','Authentication','Unverified'),
+        ('metadata','Agent metadata','Unverified'),('version','Version','Unknown'),('config','Configuration','Requires review'),
+        ('mic','Microphone','Awaiting consent'),('capture','Recording','Requires review'),('live','Voice connection','Unverified'),
+        ('conversation','Conversation','None in session'),('played','Playback','Not checked'),('assessment','Commercial review','Not started')] %}
+        <div><dt>{{ label }}</dt><dd id="{{ id }}">{{ initial }}</dd></div>
+      {% endfor %}
+    </dl>
+    <small id="checked">No saved verification</small>
+    <button class="secondary" id="refresh">Reload local status</button>
+  </section>
+</div>
+<section class="panel safety">
+  <h2>Before a live test</h2>
+  <p id="budget">Check your prepaid balance and recording permissions. Live testing requires separate approval.</p>
+  <p id="detail"></p>
+  <ul id="issues"></ul>
+</section>
+</main></div></body></html>

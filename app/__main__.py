@@ -7,9 +7,9 @@ from .core import ROOT, Settings
 from .main import create_app
 
 
-def main() -> None:
+def main(*, voice=None) -> None:
     config = Settings()
-    app = create_app(config)
+    app = create_app(config, voice=voice)
     directory = ROOT.parent / "private"
     directory.mkdir(exist_ok=True)
     suffix = "" if config.port == 8765 else f"-{config.port}"

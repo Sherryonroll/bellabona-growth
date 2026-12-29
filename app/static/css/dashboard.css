@@ -109,6 +109,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--page); p
   .picker:not(:has(select:open)) svg:last-child { transform: none }
 }
 @media (min-width: 901px) {
+  /* Paint the rail through the document while its controls stay in the viewport. */
+  body {
+    display: flow-root;
+    min-height: 100vh;
+    background: linear-gradient(var(--forest), var(--forest)) left top / var(--rail) 100% no-repeat;
+  }
+  /* Only the menu can overflow when Upcoming expands on a short screen. */
+  #rail nav { min-height: 0; overflow-y: auto; scrollbar-width: none }
+  #rail nav::-webkit-scrollbar { display: none }
+  body.switching { transition: background-size var(--speed) var(--ease) }
   .switching .workspace { transition: margin-left var(--speed) var(--ease) }
   .switching aside { transition: width var(--speed) var(--ease) }
   body.fold { --rail: 78px }

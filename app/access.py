@@ -57,7 +57,8 @@ class Access:
 
 
 class Boundary:
-    def __init__(self, app: ASGIApp, settings: Settings, access: Access):
+    def __init__(self, app: ASGIApp, settings: Settings, access: Access, voice=None):
+        self.voice = voice
         self.app, self.settings, self.access = app, settings, access
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -71,12 +72,19 @@ class Boundary:
             nonlocal started
             if message["type"] == "http.response.start":
                 started = True
+                gateway = b""
+                permissions = b"microphone=(), camera=()" if scope["path"] == "/voice" else b"microphone=(self), camera=()"
+                if (scope["path"] == "/voice" and self.voice and self.voice.hosted
+                        and not self.voice.adapter.mocked and message["status"] == 200
+                        and request.state.session.workspace == self.voice.workspace()):
+                    gateway = b" https://api.retellai.com/webrtc-proxy/"
+                    permissions = b"microphone=(self), camera=()"
                 message["headers"].extend([
                     (b"x-request-id", request.state.rid.encode()), (b"cache-control", b"no-store"),
                     (b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
-                    (b"permissions-policy", b"microphone=(self), camera=()"),
+                    (b"permissions-policy", permissions),
                     (b"content-security-policy", b"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
-                     b"object-src 'none'; form-action 'self'; media-src blob:; connect-src 'self'"),
+                     b"object-src 'none'; form-action 'self'; media-src blob:; connect-src 'self'" + gateway),
                 ])
             await send(message)
 

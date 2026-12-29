@@ -17,7 +17,7 @@ from .intelligence import Intelligence
 from .ollama import Ollama
 
 
-def create_app(settings: Settings | None = None, provider: Ollama | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None) -> FastAPI:
     config = settings or Settings()
     model = provider or Ollama(config)
     service = Intelligence(model)
@@ -29,6 +29,11 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
         try:
             yield
         finally:
+            if studio.hosted:
+                for item in studio.reviews.values():
+                    if item.monitor:
+                        item.monitor.close()
+                await studio.adapter.transport.aclose()
             await model.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -38,7 +43,10 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None)
     app.include_router(research)
     from .outreach.api import studio_router
     app.include_router(studio_router(model))
-    app.add_middleware(Boundary, settings=config, access=access)
+    from .voice.studio import Studio, voice_router
+    studio = voice or Studio()
+    app.include_router(voice_router(templates, studio))
+    app.add_middleware(Boundary, settings=config, access=access, voice=studio)
     app.mount("/static", StaticFiles(directory=ROOT / "static"))
 
     @app.exception_handler(Problem)

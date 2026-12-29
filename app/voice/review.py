@@ -1,0 +1,65 @@
+"""Render commercial interpretation separately from traceable prospect statements."""
+from .evidence import Evidence
+
+
+def focus(e: Evidence):
+    if e.refused or e.stopped:
+        return "stop"
+    if e.gap and not e.infrequent:
+        return "gap"
+    if e.price or e.contribution:
+        return "budget"
+    return "canteen" if e.canteen or e.possible_canteen else "discovery"
+
+
+def commercial(e: Evidence):
+    path = focus(e)
+    opportunity, action = {
+        "stop": ("Closed on refusal. No further outreach.", "Close the simulation and review the stop."),
+        "gap": ("A separate meal option may help people who miss canteen hours.",
+                "Check affected shifts and attendance before discussing a tasting."),
+        "budget": ("Participation may depend on the employee share of meal costs.",
+                   "Clarify the employer contribution and budget owner. Avoid quoting unsupported prices."),
+        "canteen": ("An existing canteen is in place. Unmet demand is unknown.",
+                    "Check for uncovered days or shifts before proposing an alternative."),
+        "discovery": ("There is not enough evidence of unmet meal demand.",
+                      "Review the missing facts with the role-player before drawing conclusions.")
+    }[path]
+    if e.home and path != "stop":
+        opportunity = "A convenient alternative to packed lunches could be worth testing. Bringing food from home does not establish dissatisfaction."
+    if e.infrequent and path != "stop":
+        opportunity += " Occasional shifts are weak evidence of recurring demand."
+    if e.accepted and not e.refused:
+        action = "Verify the simulated agreement and full Berlin date and time. No booking was made."
+    missing = [label for label,value in (
+        ("Total employees",e.employees), ("Office attendance",e.attendance),
+        ("Meal arrangements",e.canteen or e.home or e.restaurants), ("Expected meal participation",e.participation),
+        ("Uncovered shifts",e.gap or e.restaurants),
+        ("Employer contribution",e.contribution), ("Expressed interest",e.interest or e.accepted), ("Budget amount",None), ("Decision authority",None)) if not value]
+    if e.possible_canteen and not e.canteen:
+        missing.append("Confirm canteen wording and hours")
+    if e.date and not e.year:
+        missing.append("Appointment year")
+    summary = []
+    if e.employees:
+        summary.append(f"{e.employees} employees")
+    if e.attendance:
+        summary.append(f"{e.attendance} on site")
+    if e.canteen:
+        summary.append("existing canteen")
+    if e.home:
+        summary.append("packed lunches")
+    if e.interest and e.tasting:
+        summary.append("tasting interest")
+    if e.gap:
+        summary.append("coverage gap reported")
+    if e.price:
+        summary.append("price objection")
+    if e.contribution:
+        summary.append("employer contribution discussed")
+    if e.refused or e.stopped:
+        summary.append("role-player declined")
+    question = ("How many colleagues would choose a provided lunch on a typical office day?"
+                if not e.participation else "Who decides on the lunch budget and employer contribution?")
+    return {"question":None if path=="stop" else question,"summary": " · ".join(summary) or "No confirmed workplace figures or meal arrangements.",
+            "focus":path, "opportunity":opportunity, "action":action, "missing":missing}

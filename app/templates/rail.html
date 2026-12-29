@@ -8,10 +8,11 @@
     <a href="{{ prefix }}#lab" title="AI Intelligence Lab" aria-label="AI Intelligence Lab">{{ icon('lab') }}<span>AI Intelligence Lab</span></a>
     <a href="/research" {% if research_page %}aria-current="page"{% endif %} title="Lead Intelligence" aria-label="Lead Intelligence">{{ icon('search') }}<span>Lead Intelligence</span></a>
     <a href="/outreach" {% if outreach_page %}aria-current="page"{% endif %} title="Outreach Studio" aria-label="Outreach Studio">{{ icon('send') }}<span>Outreach Studio</span></a>
-    <a href="/crm" {% if prefix and not research_page and not outreach_page %}aria-current="page"{% endif %} title="CRM &amp; Enquiries" aria-label="CRM &amp; Enquiries">{{ icon('leads') }}<span>CRM &amp; Enquiries</span></a>
+    <a href="/voice" {% if voice_page %}aria-current="page"{% endif %} title="Voice Studio" aria-label="Voice Studio">{{ icon('mic') }}<span>Voice Studio</span></a>
+    <a href="/crm" {% if prefix and not research_page and not outreach_page and not voice_page %}aria-current="page"{% endif %} title="CRM &amp; Enquiries" aria-label="CRM &amp; Enquiries">{{ icon('leads') }}<span>CRM &amp; Enquiries</span></a>
     <details class="roadmap">
     <summary class="group">Upcoming</summary>
-    {% for symbol, label in [('mic','Voice Agent'),('image','Creative Studio'),('lunch','Lunch Planner'),('chart','Analytics'),('settings','Settings')] %}
+    {% for symbol, label in [('image','Creative Studio'),('lunch','Lunch Planner'),('chart','Analytics'),('settings','Settings')] %}
     <div class="upcoming" title="{{ label }} · Upcoming">{{ icon(symbol) }}<span>{{ label }}</span></div>
     {% endfor %}
     </details>
