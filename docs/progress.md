@@ -1,5 +1,25 @@
 # Sprint progress
 
+## S8 · Final polish awaiting visual approval
+
+The private [Creative Studio](creative.md) generated new German and English revisions against the existing S7.2 base. The pilot, initial full campaign, input briefs, earlier decisions and intermediate proofs remain available. No human approvals were recorded.
+
+- Kept targeting metadata in Studio and the manifests. Added office lunch context to generic CTAs. The chat becomes a table, the jacket lifts from an outlined seat, and the office expedition ends at lunch. The late-shift example shows the canteen closing before the break. Three meals replace customization labels. Restoring the original wording and supplying new hooks both remain available.
+- Verified planner-based employer contributions on changed inputs. The default example shows 48 meals and €144 in one day. Four Tuesdays at 40% and 50% participation cost the employer €576 and €720, a €144 difference.
+- A phone-scale check found tight footer spacing. The new spacing check reproduced it before the layout fix. Both languages passed all 30 layout proofs. The delivered German batch took 207.882 s elapsed and 205.344 s summed across jobs. The separate English custom hook run took 23.942 s elapsed and 23.438 s summed. Elapsed includes queue and polling through the first observation of completion. Both exclude export and review time.
+- Verified 10 angles, 10 statics, 10 four-card sets, 10 films and 60 distinct primary media files. The Hamburg example has three distinct creative keys and six files. All 11 films passed a full decode, playback and 132 seeks in total. The first 360 decoded frames of the photographic sandwich story match the reviewed original. Inspected squares and opening and closing beats at phone scale. The private gallery includes nine matched comparisons and separate CSV and JSON manifests.
+- 769 Python and 7 Node tests passed. Checked custom hooks, language changes, claim holds, historical drafts, keyboard controls, responsive layouts and file integrity. No live placement test or commercial clearance. All decisions stay pending. No new services, external generation, spend, contact, staging, publishing or deployment.
+
+### Previous S8 full campaign · Preserved
+
+Local base `87c834f` includes S7.2. The [studio guide](creative.md) documents the private launcher, versioned briefs, language picker, single and multi-format actions, batch rendering and recovery. No human decisions or publishing actions have been taken.
+
+- Reproduced the English hook rejection and stale gallery. Removed pilot-only question gates and added local language cues, separate language drafts, optional correction, measured fit, story overrides, variations and food-only rendering. Preserved original pilot files and history.
+- One German Nürnberg run completed 10 LinkedIn statics, 10 four-card LinkedIn carousels and 10 silent Meta videos. Verified all 60 media hashes and all 30 original IDs. The first encoding attempt was blocked by the pixel-format check. Explicit range conversion fixed it. The complete revision took 205.123 s of measured worker time, excluding queue and ZIP work.
+- Inspected square exports at phone size and sampled decoded movie beats. All ten H.264 videos passed full decode, Chromium playback and 120 seeks. Tested both language layouts across the catalogue and exported a separate English three-format example with changed city, buyer and custom hook.
+- 767 Python and 7 Node intake tests passed. A repeat test exposed a PostgreSQL claim that could advance two jobs. A materialized locked key fixed the problem. Two isolated reruns passed. Other checks covered staging recovery, isolated browser navigation, mobile widths, claim holds, language switching, variation history, altered finance inputs, retry and deduplication. No new services, installs, spending, lead submissions, external generation, public changes or contacts.
+- Human review remains open for art direction, timing, brand, placement safety, rights and copy. No marketing results. Private evidence and media stay outside Git.
+
 **Current status · 29 December 2026** — S0 through [S7.1](https://github.com/Sherryonroll/bellabona-growth/commit/2730017363fbf03856186e950b6d0aad32f1cb1b) finalized. Build 4 remains [publicly deployed](https://bellabona-lunch-planner.pages.dev/). S7.2 awaits human review. See [handover](HANDOVER.md).
 
 ## S7.2 · Evidence-backed amendments · Pending review

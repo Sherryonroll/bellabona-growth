@@ -49,7 +49,7 @@ async function run(){
       if(u.pathname.startsWith('/api/'))return route.fulfill({status:503,json:{error:{message:'Offline fixture'}}})
       return route.continue()
     })
-    for(const path of ['/#overview','/#lab','/research','/outreach','/voice','/crm']){
+    for(const path of ['/#overview','/#lab','/research','/outreach','/voice','/creative','/crm']){
       await page.setViewportSize({width:1440,height:800})
       await page.goto(origin+path)
       await page.evaluate(async()=>{
@@ -59,7 +59,7 @@ async function run(){
         scrollTo(0,0)
       })
       const rail=page.locator('#rail')
-      assert.equal(await rail.locator('nav a').count(),6)
+      assert.equal(await rail.locator('nav a').count(),7)
       const states=[]
       for(const [width,height,fold] of [[1440,800,false],[1440,800,true],[1024,720,false],[901,680,true]]){
         await page.setViewportSize({width,height})
@@ -117,9 +117,9 @@ async function run(){
       results.push({path,states,drawers:[900,390]})
     }
     assert.deepEqual(errors,[])
-    console.log('Six dashboard destinations passed: 24 full-height pixel scans, fixed positioning, collapse and 12 drawer checks.')
-    fs.mkdirSync('private/s6/final',{recursive:true})
-    fs.writeFileSync('private/s6/final/rail.json',JSON.stringify(results,null,2))
+    console.log('Seven dashboard destinations passed: 28 full-height pixel scans, fixed positioning, collapse and 14 drawer checks.')
+    fs.mkdirSync('private/creative',{recursive:true})
+    fs.writeFileSync('private/creative/rail.json',JSON.stringify(results,null,2))
   }finally{await browser.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(e.message,e.stack.split('\n').filter(l=>l.includes('dashboard_rail.cjs')));process.exitCode=1})

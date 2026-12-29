@@ -23,6 +23,7 @@ class Access:
         self.pilot = secrets.token_urlsafe(32)
         self.sessions: dict[str, Session] = {}
         self.booking = None
+        self.creative_workspace = None
 
     def sign_in(self, token: str) -> Response:
         pilot = secrets.compare_digest(token.encode(), self.pilot.encode())
@@ -41,6 +42,10 @@ class Access:
         # A same-origin navigation after the file POST allows a Strict cookie.
         response = Response('<!doctype html><meta http-equiv="refresh" content="0;url=/">'
                             '<a href="/">Open dashboard</a>', media_type="text/html")
+        if self.creative_workspace and not pilot:
+            self.sessions[key].workspace = self.creative_workspace
+            response = Response('<!doctype html><meta http-equiv="refresh" content="0;url=/creative">'
+                                '<a href="/creative">Open Creative Studio</a>', media_type="text/html")
         response.set_cookie("growth_session", key, max_age=3600, httponly=True, samesite="strict")
         return response
 

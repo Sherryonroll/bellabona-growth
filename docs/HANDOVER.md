@@ -1,5 +1,7 @@
 # Bella&Bona Growth OS handover
 
+**S8 · 29 December 2026 · Revised creative campaign ready for final visual review.** S7.2 is in local base `87c834f`. The [Creative Studio guide](creative.md) covers the local workflow. Open `private/creative/S8-Final-Polish/Review.html` and `Comparisons.html` for the latest 30 German ads and separate Hamburg demonstration. See the sibling `S8-Final-Polish-work` folder for private operator notes and evidence. The prior full export, pilot and intermediate proofs are preserved. Keep all private data, source briefs, artwork, databases and review history intact. Final visual, copy, rights and placement approval is pending. No staging, finalization, publishing or deployment. Earlier voice and research holds remain in force.
+
 **29 December 2026 · S7.1 finalized at 2730017 · S7.2 awaiting human review.** Build 4 remains public. Build 1 has a verified handover and a coverage shortfall. See section 21 for [Outreach Studio](outreach.md). Leave research workers off. Check [progress](progress.md) and current HEAD before continuing.
 
 **Sprint 6 is finalized.** The [Voice Studio operator guide](voice.md) covers the locked server and authenticated saved review. Keep Emma V2.1, Willa and Tell-1 unchanged on draft V0. Existing sessions are settled. The local limit is 238 seconds with a $1 reservation and workspace caps of $6 and 26 minutes. No further live conversation is authorized. Do not advance or deploy.
@@ -37,7 +39,7 @@ Design a reusable city launch targeting 20 distinct qualified B2B companies in N
 |---|---|---|
 | 1 | Rerunnable discovery, 50+ distinct real local companies, two buying signals, transparent scores and an explained top ten | S4 finalized, 28 workplaces, at least 22 short |
 | 2 | Three email and three LinkedIn drafts per top-ten account, consented two-sided AI role-play, price and canteen objections, confirmed test booking and CRM update | S5–S7 finalized. Preserve outreach holds. Combined objections and a genuine approved voice-to-booking receipt remain open |
-| 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Planned |
+| 3 | Ten angles across static, carousel and video, 30 finished units, batch manifest, QA and learning plan | Three pilot units ready for human review, 27 pending |
 | 4 | Public calculator showing value first, validated fictional name, company, work email and headcount, one CRM enquiry and automatic task | Deployed |
 
 ## 2. Implemented architecture

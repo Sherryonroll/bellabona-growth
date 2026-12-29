@@ -1,0 +1,63 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf }}"><meta name="theme-color" content="#163d32">
+<title>Creative Studio · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+{% for style in ['base','dashboard','creative'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
+<script type="module" src="/static/js/creative.js"></script></head>
+<body><a class="skip" href="#main">Skip to studio</a>
+{% set prefix="/" %}{% set creative_page=true %}{% include "rail.html" %}
+<div class="workspace"><header>
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>Creative Studio</strong><span class="compact-brand">Bella&amp;Bona</span>
+<div class="conditions"><span class="simulation">{{ icon('flask',16) }}Private assessment</span></div></header>
+<main id="main" tabindex="-1">
+{% if enabled %}
+<div class="heading top"><div><h1>Creative Studio</h1><p id="coverage">Reading local briefs…</p></div>
+<label>Recent runs<select id="runs" aria-label="Recent runs"></select></label></div>
+<p role="alert" id="error"></p>
+<div class="desk">
+<form id="editor" class="panel">
+<div class="heading"><h2>{{ icon('brief',20) }}Brief</h2><button class="text" type="button" id="reset">Reset</button></div>
+<label>Source brief<select id="source"></select></label>
+<div class="pair"><label>Buyer<select id="persona"></select></label><label>City<select id="city"></select></label></div>
+<div class="pair"><label>Format<select id="format"></select></label><label>Ad language<select id="language"><option value="auto">Auto</option><option value="en-GB">English</option><option value="de-DE">Deutsch</option></select></label></div>
+<label>Opening hook<textarea id="hook" required aria-describedby="hint" rows="2"></textarea></label>
+<small id="hint" role="status"></small>
+<button id="correct" class="text" type="button" hidden>Use “So, are you hungry?”</button>
+<button id="original" class="text" type="button" hidden>Use original imported hook</button>
+<label>Story<select id="story"></select></label>
+<div id="numbers" hidden><label>On site<input type="number" id="people" min="1" max="9999" required></label><label>Join (%)<input type="number" id="rate" min="1" max="90" required></label><label>Subsidy (€)<input type="number" id="cents" min="0" max="7.90" step=".01" required></label></div>
+<div class="pair"><label>Call to action<select id="cta"></select></label><label>Placement<select id="placement"></select></label></div>
+<div class="pair"><label>Art direction<select id="variation"><option value="0">Original</option><option value="1">Reverse cut</option><option value="2">Detail first</option></select></label><label class="food"><input id="food" type="checkbox"> Food only</label></div>
+<p id="spec"></p>
+<div id="actions"><button type="submit" id="one">Render this brief</button><button type="button" class="secondary" id="three">Create all three</button></div>
+<small>Sets use square feed images and a vertical Meta Reel. Food only excludes people.</small>
+</form>
+<section class="panel gallery" aria-label="Review gallery">
+<div class="heading"><h2>Review gallery</h2><div class="gallery-links">
+<button type="button" class="text" id="latest" hidden>Open full campaign</button>
+<button type="button" class="text" id="zip" disabled>Download review ZIP ↓</button></div></div>
+<p id="summary" role="status">No exports yet</p>
+<div id="items"></div>
+<div id="media"><p>Choose a brief and render a first version to preview it here.</p></div>
+<div class="heading" id="tools" hidden><div id="pages"><button class="secondary" id="prev" aria-label="Previous card">←</button><strong id="index"></strong><button class="secondary" id="next" aria-label="Next card">→</button></div>
+<a id="download" download>Download file ↓</a></div>
+<div id="detail"></div>
+</section>
+</div>
+<section class="panel production" aria-label="Campaign production">
+<div class="heading"><h2>Campaign production</h2><strong id="estimate"></strong></div>
+<p>Use the imported source copy for each placement, independently of editor changes.</p>
+<div class="batchline"><label>Batch language<select id="batchLang"><option value="de-DE">Deutsch</option><option value="en-GB">English</option></select></label>
+<label>Batch city<select id="batchCity"></select></label><label class="food"><input id="batchFood" type="checkbox"> Food only</label>
+<button type="button" id="campaign">Render full campaign (30)</button></div>
+<details id="selection"><summary id="catalogue">Select a subset</summary><div id="options"></div><button class="secondary" type="button" id="batch">Render selected</button></details>
+</section>
+<details class="panel"><summary>How to test a hook</summary><p>Keep the audience, placement, spend, CTA and footage fixed. Change only the opening line. Compare qualified companies per visit and cost per distinct qualified company after a pre-set evidence threshold. Count verified fit, a named buyer and genuine interest together. Keep the winning version as control and change one scene in a new revision. Weak evidence stays inconclusive. No campaign has run. Simulations contribute zero.</p></details>
+{% else %}
+<section class="panel"><h1>Creative Studio</h1><p>Use the private Creative Studio launcher to open the private campaign gallery.</p><p>Start <code>python -m app.creative</code> and open <code>private/bb_s8/open.html</code>.</p></section>
+{% endif %}
+</main></div></body></html>

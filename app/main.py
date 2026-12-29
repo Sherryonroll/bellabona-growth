@@ -17,7 +17,7 @@ from .intelligence import Intelligence
 from .ollama import Ollama
 
 
-def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None, booking=None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None, booking=None, creative=None) -> FastAPI:
     config = settings or Settings()
     model = provider or Ollama(config)
     service = Intelligence(model)
@@ -38,6 +38,17 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.access = access
+    if creative:
+        from .creative.api import routes
+        access.creative_workspace = creative.workspace.hex
+        app.include_router(routes(creative))
+
+    @app.get("/creative")
+    async def creative_page(request: Request) -> Response:
+        session = request.state.session
+        return templates.TemplateResponse(request, "creative.html", {
+            "csrf": session.csrf, "enabled": bool(creative and session.workspace == creative.workspace.hex)
+        })
     app.include_router(router)
     from .research.api import research
     app.include_router(research)
