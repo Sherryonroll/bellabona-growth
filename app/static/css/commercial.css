@@ -1,0 +1,58 @@
+.reviewed-portfolio #settings :is(details,#order,#discover,#preview),
+.reviewed-portfolio :is(#leadResults,#problem,#evidenceMetrics){display:none}
+.reviewed-portfolio .criteria{grid-template-columns:1.6fr 1.8fr repeat(3,minmax(95px,1fr))}
+.reviewed-portfolio #metrics{grid-template-columns:repeat(6,1fr);margin:23px 0}
+.reviewed-portfolio #metrics span{border-left:3px solid #dfeadd;padding-left:13px;font-size:.81rem}
+.reviewed-portfolio #metrics span:first-child{border-color:var(--active)}
+.reviewed-portfolio #metrics b{letter-spacing:-.04em;font-size:clamp(1.38rem,2vw,2rem);font-variant-numeric:tabular-nums}
+.reviewed-portfolio #cost{font-size:.83rem;color:var(--muted);line-height:1.6;margin:0}
+#workplaces{padding:0 24px 12px;overflow:visible}
+#workplaces .scope-notes{padding:17px 0;color:var(--muted);font-size:.85rem;border-bottom:var(--border)}
+#workplaces summary{font-weight:700;color:var(--forest);cursor:pointer}
+.commercial-tools,.commercial-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.commercial-tools{margin:23px 0 15px}
+.commercial-tools h2{margin:0 auto 0 0;font-size:1.36rem;letter-spacing:-.04em}
+.commercial-tools input{width:218px}
+.commercial-tools select{width:188px}
+#workplaces .csv-link,#detail .draft-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:var(--forest);border-radius:10px;color:white;font-size:.85rem;font-weight:700;padding:10px 17px;min-height:43px}
+#detail .draft-link{margin-right:15px}
+.commercial-bar{margin-bottom:20px;gap:6px}
+.commercial-bar small{margin-left:auto;color:var(--muted)}
+.commercial-bar button.secondary{padding:7px 12px;font-size:.8rem;min-height:35px;border-radius:20px;color:var(--forest)}
+.commercial-bar button[aria-pressed=true]{background:var(--sage);border-color:#9cbaa6}
+#workplaces .company-line{display:grid;grid-template-columns:1.45fr 1.1fr 1fr 1fr .75fr 1.05fr;gap:15px;padding:17px 10px;width:100%;text-align:left;white-space:normal;align-items:start;min-width:0;font:inherit;color:var(--ink);border:0;border-bottom:var(--border);background:white;border-radius:0;box-shadow:none;transform:none;height:auto}
+#workplaces .company-line span{display:block;min-width:0;overflow-wrap:anywhere;line-height:1.48}
+#workplaces .company-head{background:#f2f6ef;color:var(--muted);font-size:.75rem;font-weight:700;border-radius:9px 9px 0 0;padding:11px 10px}
+#workplaces button.company-line:is(:hover,:focus-visible){background:#f7faf4;cursor:pointer}
+.company-line strong{display:block;font-weight:650;font-size:.8rem}
+.company-line span:first-child strong{font-size:.9rem;font-weight:800;color:var(--forest)}
+.company-line small{display:block;font-size:.75rem;color:var(--muted);font-weight:500;margin-top:3px}
+.company-line span:nth-child(5) strong{font-variant-numeric:tabular-nums;color:var(--active);font-weight:800}
+.company-line span:last-child small{color:#8e421f;font-weight:700}
+.company-line .narrow-label{display:none}
+#detail .profile-strip{padding:13px 15px;background:var(--sage);border-radius:10px;font-weight:700}
+#detail .fact-line{display:grid;grid-template-columns:minmax(0,32%) 1fr;gap:10px;border-bottom:var(--border);padding-bottom:9px;font-size:.9rem}
+#detail .fact-line strong{font-size:.84rem;text-transform:capitalize}
+#detail .top h2{font-size:clamp(1.1rem,3vw,1.55rem);flex:1}
+@media(max-width:1210px){
+  .reviewed-portfolio #metrics{grid-template-columns:repeat(3,1fr);row-gap:20px}
+  .reviewed-portfolio .criteria{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #workplaces .company-line{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px}
+  #workplaces .company-head{display:none}
+  #workplaces .company-line{border-top:var(--border);border-bottom:0}
+  .company-line .narrow-label{display:block;font-size:.69rem;color:var(--muted);margin:0 0 4px}
+}
+@media(max-width:690px){
+  .reviewed-portfolio .criteria,.reviewed-portfolio #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reviewed-portfolio .criteria label:nth-of-type(5){display:none}
+  #workplaces{padding:0 14px}
+  #workplaces .company-line{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:16px 3px}
+  #workplaces .company-line span:first-child,#workplaces .company-line span:last-child{grid-column:1/-1}
+  .commercial-tools h2,.commercial-tools input{width:100%}
+  .commercial-tools select{width:40%;flex:1}
+  #workplaces .csv-link{padding:9px}
+  .commercial-bar small{margin-left:3px}
+  .reviewed-portfolio .tracker{padding:18px 14px}
+  .reviewed-portfolio #history{width:100%}
+  #detail .fact-line{grid-template-columns:1fr;gap:2px}
+}

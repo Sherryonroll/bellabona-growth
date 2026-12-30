@@ -13,6 +13,9 @@ from ..campaign import Selection
 from ..core import Problem, ROOT
 
 DB = "bb_s3_stage" if os.environ.get("BB_RESEARCH_STAGE") == "1" else "bb_s3"
+if os.environ.get("BB_RECOVERY_STAGE")=="1":
+    DB="bb_s82_stage"
+PORT = 54329 if DB=="bb_s82_stage" else 54322
 PRIVATE = ROOT.parent / "private" / DB
 
 
@@ -63,7 +66,7 @@ class Settings(Selection):
 @contextmanager
 def tx(workspace=None, *, worker=False):
     role = "worker" if worker else "reader"
-    with psycopg.connect(host="127.0.0.1", port=54322, dbname=DB, user=f"{DB}_{role}",
+    with psycopg.connect(host="127.0.0.1", port=PORT, dbname=DB, user=f"{DB}_{role}",
                          password=(PRIVATE / role).read_text(), connect_timeout=3,
                          options="-c search_path=research,pg_catalog -c statement_timeout=5000 -c timezone=UTC",
                          row_factory=dict_row) as db:
@@ -83,7 +86,7 @@ def start(ws, campaign, revision, config, request):
             return old["id"]
         active = db.execute("select * from runs where state in ('queued','running','paused')").fetchall()
         for row in active:
-            previous=Settings.model_validate(row["config"])
+            previous=Settings.model_validate({k:v for k,v in row["config"].items() if k in Settings.model_fields})
             if row["campaign"] == campaign or (previous.city,previous.persona)==(config.city,config.persona):
                 if previous==config and row["revision"]==revision:
                     return row["id"]
@@ -97,15 +100,16 @@ def start(ws, campaign, revision, config, request):
         return run
 
 
-def claim(first=None,only=None):
+def claim(first=None,only=None,*,engine=False,live=False):
     with tx(worker=True) as db:
         if db.execute("select 1 from budget where blocked_until>now()").fetchone():
             return None
         job = db.execute("""select j.*,r.config from jobs j join runs r on j.run=r.id
-            where r.state in ('queued','running') and j.due<=now() and
+            where (r.config ? 'engine')=%s and (%s or r.config->>'provider' is distinct from 'tavily')
+            and r.state in ('queued','running') and j.due<=now() and
             (%s::uuid is null or j.run=%s) and (%s::int is null or (select count(*) from jobs p where p.run=j.run and p.id<j.id)<=%s) and
             (j.state='queued' or (j.state='running' and j.expires<now()))
-            order by j.due,j.id limit 1 for update of r,j skip locked""",(only,only,first,first)).fetchone()
+            order by j.due,j.id limit 1 for update of r,j skip locked""",(engine,live,only,only,first,first)).fetchone()
         if job:
             job["token"] = uuid4()
             job["attempts"] += 1

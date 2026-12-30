@@ -100,6 +100,9 @@ def planner(kind, role):
 
 def choices(row, persona):
     """Two purpose-specific alternatives. Only the opening question can be model selected."""
+    from . import site_copy
+    situation=site_copy.selected(row,persona)
+    if situation:return site_copy.options(situation)
     kind = row["context"]["kind"]
     scene = ANGLES[kind]
     practical, invite, discover = OPTIONS[kind]
@@ -129,6 +132,9 @@ def choices(row, persona):
 
 
 def render(row, persona, index, picks, english=False):
+    from . import site_copy
+    situation=site_copy.selected(row,persona)
+    if situation:return site_copy.render(situation,row,index,picks[index],english,short_name(row["company"]))
     role = PERSONAS.index(persona)
     kind = row["context"]["kind"]
     scene = ANGLES[kind]

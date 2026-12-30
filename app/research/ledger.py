@@ -20,10 +20,10 @@ def require(ok):
         raise Gap("Ledger integrity or allocation mismatch. No research authorized.")
 
 
-def manifest(spec):
+def manifest(spec, archive=None):
     path, digest = spec
     try:
-        raw = (store.PRIVATE.parent / path).read_bytes()
+        raw = ((archive or store.PRIVATE.parent) / path).read_bytes()
     except OSError:
         raise Gap("Approved private ledger evidence unavailable.") from None
     require(hashlib.sha256(raw).hexdigest() == digest)
@@ -94,9 +94,10 @@ def parent_plan(gate, rows, parent):
             == [(a["digest"], a["endpoint"]) for a in gate["requests"]])
 
 
-def verify(db, gate):
+def verify(db, gate, archive=None):
     try:
-        workspace = (store.PRIVATE / "operator").read_text().strip()
+        private = archive / "bb_s3" if archive else store.PRIVATE
+        workspace = (private / "operator").read_text().strip()
         rows = db.execute("""select u.id,u.digest,u.run,u.status,u.measured,u.endpoint,u.attempt,
             r.workspace,md5(row_to_json(u)::text) fingerprint
             from usage u join runs r on r.id=u.run order by u.id""").fetchall()
@@ -104,11 +105,11 @@ def verify(db, gate):
         parent_plan(gate, rows, parent)
         extensions = []
         for allocation, fingerprints in RECEIPTS:
-            receipt = manifest(allocation)
+            receipt = manifest(allocation, archive)
             run = db.execute("select id,workspace,state,config from runs where id=%s",
                              (receipt["run"],)).fetchone()
-            extensions.append((receipt, manifest(fingerprints), run))
-        return reconcile(rows, manifest(PREFIX), extensions, str(parent), workspace)
+            extensions.append((receipt, manifest(fingerprints, archive), run))
+        return reconcile(rows, manifest(PREFIX, archive), extensions, str(parent), workspace)
     except (OSError, KeyError, TypeError, ValueError):
         raise Gap("Invalid private reconciliation evidence.") from None
 

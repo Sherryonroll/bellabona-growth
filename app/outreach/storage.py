@@ -11,17 +11,19 @@ from ..core import Problem, ROOT
 
 
 def database():
+    if os.environ.get("BB_RECOVERY_STAGE")=="1":
+        return "bb_s82_stage"
     return "bb_s5_stage" if os.environ.get("BB_STUDIO_STAGE") == "1" else "bb_s5"
 
 
 @contextmanager
 def tx(portfolio):
     name = database()
-    if name.endswith("_stage") != (portfolio.get("synthetic") is True):
+    if name.endswith("_stage") != (portfolio.get("synthetic") is True or (name=="bb_s82_stage" and portfolio.get("engine_stage") is True)):
         raise Problem(403, "scope", "Check assessment and staging isolation.")
     ws, run = UUID(portfolio["workspace"]), UUID(portfolio["run"])
     try:
-        with psycopg.connect(host="127.0.0.1", port=54322, dbname=name, user=name+"_editor",
+        with psycopg.connect(host="127.0.0.1", port=54329 if name=="bb_s82_stage" else 54322, dbname=name, user=name+"_editor",
                              password=(ROOT.parent/"private"/name/"editor").read_text(),
                              options="-c search_path=pg_catalog,studio -c statement_timeout=4000",
                              connect_timeout=3, row_factory=dict_row) as db:

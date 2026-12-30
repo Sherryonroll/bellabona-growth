@@ -52,6 +52,10 @@ def valid_identity(value):
 
 def commercial_context(row):
     """Match complete retained excerpt forms on the employer's own site, never raw prose in copy."""
+    if row.get("commercial"):
+        from .site_copy import contextual
+        scene=contextual(row)
+        if scene:return scene
     host = (urlsplit(row["website"] or "").hostname or "").removeprefix("www.")
     city = re.escape(row["city"])
     rules = [
@@ -128,11 +132,16 @@ def load(session):
     """Only operator-scoped runs. No browser path, recipient, hold or evidence input."""
     city = session.campaign.city
     try:
+        if str(UUID(session.workspace))!=session.workspace:
+            raise Problem(403, "operator", "Use the private research launcher for the saved portfolio.")
+        if store.DB in ("bb_s3","bb_s82_stage"):
+            from ..research.lead_view import studio_source
+            scoped=studio_source(session)
+            if scoped:
+                return scoped
         if store.DB != "bb_s3":
             raise Problem(403, "scope", "Use the isolated synthetic studio fixture for staging.")
         ws = UUID(session.workspace)
-        if str(ws) != session.workspace:
-            raise Problem(403, "operator", "Use the private research launcher for the saved portfolio.")
         with store.tx(ws) as db:
             db.execute("set transaction read only")
             runs = db.execute("""select id,revision from runs where config->>'city'=%s

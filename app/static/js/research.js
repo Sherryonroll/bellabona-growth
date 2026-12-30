@@ -1,4 +1,5 @@
 import './rail.js'
+import {orderPanel, startOrder, showResults, clearResults} from './lead-results.js'
 import {evidenceReview} from './evidence-review.js'
 import {paintCity} from './city.js'
 import {overview, matches, preview, publicBreakdown, breakdown, researchOrder, researchPlan} from './ranking.js'
@@ -46,6 +47,9 @@ async function load(id=selected) {
         form.elements[field].value=next.run.config[field]
       }
       for (const [k,v] of Object.entries(next.ranking.weights)) form.elements['weight_'+k].value=v
+      el('sector').value=next.run.config.sector||'All'
+      el('maxStaff').value=next.run.config.maximum||''
+      el('skipAgency').checked=!!next.run.config.exclude_agencies
       form.elements.scope.value=next.run.config.scope||'core'
       form.elements.municipalities.value=(next.run.config.municipalities||[]).join(', ')
       for(const field of form.querySelectorAll('[name^=public_]')) field.value=next.run.config.prospect_weights?.[field.name.slice(7)]??field.defaultValue
@@ -63,7 +67,7 @@ async function load(id=selected) {
     error()
     render()
   } catch(e) {
-    if (ticket===epoch) { error(e); el('stage').textContent='Research unavailable'; el('empty').textContent='Refresh when storage is ready.' }
+    if (ticket===epoch) { clearResults();data=null;error(e); el('stage').textContent='Research unavailable'; el('empty').textContent='Refresh when storage is ready.' }
   }
 }
 async function action(fn) {
@@ -72,7 +76,7 @@ async function action(fn) {
   ++epoch
   for(const control of form.elements) control.disabled=true
   try { await fn() } catch(e) { error(e) }
-  finally { busy=false; for(const control of form.elements) control.disabled=false }
+  finally { busy=false; for(const control of form.elements) control.disabled=false; if(data)orderPanel(data) }
 }
 async function change() {
   const result=await api('campaign',{city:city.value,persona:persona.value,revision},'PUT')
@@ -82,6 +86,7 @@ async function change() {
     selected=''
     page=0
     data=null
+    clearResults()
     weighting=''
     el('weightStatus').textContent=''
     portfolio(null)
@@ -110,8 +115,18 @@ el('rescore').onclick=()=>{
 }
 form.onsubmit=e=>{
   e.preventDefault()
+  if(data?.controlled){
+    const p=data.controlled
+    if(!p.ready||!p.preset||data.run||!data.permits.length)return
+    return action(async()=>{
+      const result=await api('research/engine',{...p.preset,revision,request:requestId})
+      await load(result.id)
+    })
+  }
+  const order=startOrder(data,error)
+  if(!order) return
   const values=Object.fromEntries(new FormData(form))
-  for (const input of form.querySelectorAll('input[type=number]')) values[input.name]=input.valueAsNumber
+  for (const input of form.querySelectorAll('input[type=number][name]')) values[input.name]=input.valueAsNumber
   values.commercial=true
   values.municipalities=values.municipalities.split(',').map(s=>s.trim()).filter(Boolean)
   values.prospect_weights={}
@@ -128,7 +143,7 @@ form.onsubmit=e=>{
   if(Object.values(values.weights).reduce((a,b)=>a+b,0)!==100) return error(new Error('Weights must total 100.'))
   action(async()=>{
     await change()
-    const result=await api('research',{...values,city:city.value,revision,request:requestId})
+    const result=await api('research/engine',{...values,...order,city:city.value,revision,request:requestId})
     weighting=''
     requestId=crypto.randomUUID()
     page=0
@@ -140,6 +155,7 @@ const grades={A:'Strong',B:'Promising',C:'Deferred',D:'Excluded'}
 const directoryFilter=[...el('filter').options]
 function render() {
   const {run,rows,budget,history}=data
+  orderPanel(data)
   el('weightStatus').textContent=weighting?'Preview only · Saved evidence unchanged':''
   el('history').replaceChildren(...history.map(h=>new Option(date(h.created)+' · '+(data.register && h.id===run.id?'Prospect comparison':countText(h.config.target,'company','companies')),h.id)))
   el('history').value=selected
@@ -149,8 +165,20 @@ function render() {
   const active=['queued','running','paused'].includes(run?.state)
   el('pause').hidden=el('cancel').hidden=!active
   el('pause').textContent=run?.state==='paused'?'Resume':'Pause'
-  const state=({queued:'Waiting for worker',running:rows.length?'Checking company sources':'Discovering companies',
+  const state=({queued:'Waiting for worker',running:(data.engine?.rows.length||rows.length)?'Checking company sources':'Discovering companies',
     review:'Ready for review',partial:'Partial results',completed:'Run complete',paused:'Paused',failed:'Run failed',cancelled:'Cancelled'})[run?.state]
+  if(data.engine) return showResults(data,state,revision,async digest=>action(async()=>{
+    await api('research/'+run.id+'/handoff',{digest,revision})
+    modal.close()
+    await load(run.id)
+  }))
+  if(data.controlled){
+    el('stage').textContent=data.controlled.ready?(data.controlled.phase?'Ready for stage '+data.controlled.phase:'Ready for targeted research'):'Awaiting preflight'
+    el('metrics').replaceChildren()
+    el('legacyQueue').hidden=true
+    el('cost').textContent=data.controlled.preset?.plan?.mode==='discover'?'City and workplace criteria only. No supplied employer list.':'The controlled order uses saved evidence before targeted research.'
+    return
+  }
   el('stage').textContent=(data.synthetic?'Synthetic · ':run?.config.preview?'Discovery preview · ':
     rows.some(r=>r.parent)&&rows.every(r=>!r.document.followed_up)?'Retained evidence · ':run?'Saved research · ':'')+(state||'Ready for discovery')
   const count=fn=>rows.filter(r=>fn(r.commercial)).length
@@ -512,5 +540,5 @@ for(const id of ['pause','cancel']) el(id).onclick=()=>action(async()=>{
 })
 load()
 setInterval(()=>{
-  if(!busy&&!modal.open&&!document.hidden&&['running','queued'].includes(data?.run?.state))load()
+  if(!busy&&!modal.open&&!document.hidden&&(['running','queued'].includes(data?.run?.state)||(data?.controlled&&(!data.run||data.controlled.provider==='ready'))))load()
 },5000)

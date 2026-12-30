@@ -201,7 +201,8 @@ function draw() {
   for (const id of ['facts','refs','limits','ideas']) el(id).replaceChildren()
   for (const key of r.context.refs) {
     const source = r.evidence.find(e=>e.id===key)
-    info('facts','Verified observation',source.fact)
+    const label=r.commercial?(source.label==='workforce'?'Workforce estimate':source.label==='buyer'?'Professional role · authority unverified':source.label==='event'?'Investigation signal':'Public evidence'):'Verified observation'
+    info('facts',label,source.fact)
     info('refs','Opening evidence · '+source.observed,source.fact)
     el('refs').append(make('small',source.url))
   }
@@ -241,7 +242,14 @@ function draw() {
 async function load() {
   const next = await (await request(base)).json()
   if (next.campaign.revision !== revision) throw new Error('Campaign changed. Reload the page.')
-  if (data?.source !== next.source) index = step = 0
+  if (data?.source !== next.source) {
+    index = step = 0
+    const ref = new URLSearchParams(location.hash.slice(1))
+    if(ref.get('revision')===next.engine_revision){
+      const pos=next.records.findIndex(r=>r.id===ref.get('company'))
+      if(pos>=0) index=pos
+    }
+  }
   data = next
   draw()
   return data.synthetic ? 'Synthetic demonstration · no external communication.' :

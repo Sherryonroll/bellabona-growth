@@ -1,5 +1,49 @@
 # Sprint progress
 
+## S8.2E · 30 December 2026 · Commercial review pending
+
+Integrated the reviewed evidence into an append-only staging edition. Added bounded official HTML and PDF retrieval, site and workforce attribution, professional checks, meal distinctions, event direction, score explanations, responsive filters and the draft-only Studio handoff. The current ranking uses 204 of 330 fields, ten site estimates, eight functional or local roles, three canteens, two positive events and three warnings. The review still needs analyst input. No current purchase interest or confirmed full fit.
+
+Passed 908 Python tests, seven Node tests, both disposable PostgreSQL suites, scoped replay, 55 detail checks, 15 application CSV comparisons and the separate five-site city regression. Generated 60 distinct German drafts in the application and preserved the historical portfolio. Private sources and exports remain outside Git. No additional credits used. Keep the 100-credit reserve and outstanding holds. The next decision is human review of the submission candidate. No release, live outreach, operational migration or next sprint.
+
+## S8.2D · 30 December 2026 · Regional workflow executed
+
+Added multi-employer extraction, a bounded regional market, workplace checks and staged enrichment. Replayed all 261 previous representations. Eleven workplaces were supported with the retained follow-ups. Passed 867 Python and seven Node tests, then froze the source. Ran five private dashboard orders, checked 427 distinct searches and compared all 15 CSV downloads byte for byte with their saved projections. Application source matched the freeze after execution. Previous evidence, operational checks and the separate creative worktree were unchanged.
+
+The regional worker ranked 66 sites. Passage review kept 53, with three possible size and industry fits, seven functional or local management references, one current canteen and one dated workplace change. No complete records or genuine interest. Ten deep targets overlapped nine of the final ten. A separate city produced five sites. Retain all financial holds. No paid use reported, outreach, release or operational migration. Review extraction errors and settlement before any new authorization.
+
+## S8.2C · 30 December 2026 · Stage A quality stop
+
+The integrated dashboard and protected worker ran one city-only order. Ten candidate domains yielded seven saved profiles and three automatically supported workplaces. Only one supported domain was unseen across the checked archives. A customer-sector navigation item was incorrectly scored as employer industry. Cancelled three unfinished jobs, preserved the first run and verified closure with 45 reported free credits and zero paid usage. No expansion, later enrichment, top-ten research or second-city order followed.
+
+The three downloaded CSVs matched the database projection byte for byte. Of fourteen populated core values, thirteen were supported in a separate passage review. No complete records, supported ICP fits, verified current events or qualified leads resulted. A cancelled job exposed a denominator error in follow-up efficiency. The exact frozen source and historical evidence checks passed after shutdown. Review the private reports before any new authorization. No code change was made during or after the order to alter its outcome.
+
+## S8.2C · Controlled programme preparation
+
+Added an isolated programme binding for the B.2 discovery and targeted research plans. The archived continuation is closed. Separate nonrenewable grants enforce the authorized stage ceilings and free reserve. The protected worker records dispatch and receipt evidence. Local tests used synthetic data and a disposable database before the formal freeze. 853 offline regression tests passed. No live result is claimed by this pre-dispatch note.
+
+The private S82-Live-Discovery package holds the execution record, economics, limitations and review status. Keep the worktree uncommitted pending human review.
+
+## S8.2B.2 · 30 December 2026 · Evidence-first discovery and enrichment
+
+Added bilingual discovery, evidence priorities for each field, scoped order reuse, distinct signal searches, content and period checks, shared workplace attribution, separate meal categories, diagnostics and export details. The depth selector models costs offline. No live discovery grant exists.
+
+Verified 849 offline tests, five staging checks, a disposable provider simulation and 12 dashboard orders with 36 matching CSV exports. The archived city replay supported three workplaces from 15 selected candidates and zero complete records. In a separate synthetic stress test, 140 selected employers yielded 51 fit matches, including 40 complete records and 17 with the requested buyer function. Synthetic figures contribute zero leads.
+
+The original pilot gained no required fields. Two spurious move clues were removed. The historical comparison also gained no fields. The account counter still did not explain prior response usage. No new research dispatch occurred. Keep the prior order closed and all protected reservations intact. Next comes review of the proposed separate targeted and city tests.
+
+## S8.2B.1 · 30 December 2026 · Controlled retry implementation
+
+Added a sealed, expiring recovery order, shared-account locking, a versioned reserve, worker readiness and usage display, scoped basic requests and an operation ledger. The earlier floor still applies to historical grants. Before dispatch, 818 offline regression tests and five database checks passed. Throwaway PostgreSQL tests with simulated responses verified denied orders, duplicate handling, restart, 25 contended reservations, five persisted profiles and closure. Those tests measure software behavior only.
+
+The five saved employers began with 22 of 30 supported fields. The private S82-Live-Pilot-Retry evidence package is the record of the first live attempt, its costs and field validation. Keep the implementation fixed for comparison. No later order or publication is authorized.
+
+## S8.2A · 30 December 2026 · Offline recovery awaiting review
+
+Developed in an isolated worktree from finalized S8 `725f736`. The branch connects administrator-bound orders to guarded discovery, field-level evidence, one transparent priority score, three scoped exports and reviewed draft versions. Offline verification passed 805 regression tests and five database scenarios. Chromium checked all three saved downloads against replay, two synthetic city flows and desktop and mobile layouts. No provider requests or reservations. Original evidence and draft history remain private and intact.
+
+The retained sample still has 28 local workplaces and zero fully enriched records. Two industry inferences and one public management role closed three gaps. Fifty complete records remain outstanding. Live discovery yield, actual metering and full second-city acceptance are unverified. Next step requires separate authorization for a capped five-company validation. No automatic advancement, operational migration, staging, commit, push or release. Earlier S8 review notes below predate its finalized commit.
+
 ## S8 · Final polish awaiting visual approval
 
 The private [Creative Studio](creative.md) generated new German and English revisions against the existing S7.2 base. The pilot, initial full campaign, input briefs, earlier decisions and intermediate proofs remain available. No human approvals were recorded.

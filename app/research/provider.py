@@ -135,12 +135,16 @@ def reserve(job, endpoint, digest):
         if not job.get("verification") and not job.get("workforce_first") and not job.get("market") and not job.get("focus") and job["unit"] not in ("discover","extend"):
             # Increment inside the same budget lock/transaction as the durable ticket.
             cap=job.get("ceiling",job["config"].get("standard_ceiling",2))
+            charge=job["charge"] if job["config"].get("program") else 1
             result=db.execute("""update companies set profile=jsonb_set(profile,'{reserved}',
-                to_jsonb(coalesce((profile->>'reserved')::int,0)+1)) where run=%s and identity=%s
-                and coalesce((profile->>'reserved')::int,0)<%s""",(job["run"],job["unit"],cap))
+                to_jsonb(coalesce((profile->>'reserved')::int,0)+%s)) where run=%s and identity=%s
+                and coalesce((profile->>'reserved')::int,0)+%s<=%s""",(charge,job["run"],job["unit"],charge,cap))
             if not result.rowcount:
                 raise Gap("Company allowance reached. Evidence retained.")
-        if job.get("verification"):
+        if job.get("operator_run"):
+            from .lead_permit import ticket
+            ticket(db,job,endpoint)
+        elif job.get("verification"):
             from .verification import ticket
             ticket(db,job,endpoint,digest)
         elif job.get("workforce_first"):
@@ -160,8 +164,13 @@ def reserve(job, endpoint, digest):
             ticket(db,job["run"])
         else:
             db.execute("update budget set reserved=reserved+1,calls=calls+1")
-        return db.execute("""insert into usage(run,digest,attempt,endpoint) values(%s,%s,%s,%s) returning id""",
+        ticket=db.execute("""insert into usage(run,digest,attempt,endpoint) values(%s,%s,%s,%s) returning id""",
                           (job["run"],digest,(prev["attempt"] if prev else 0)+1,endpoint)).fetchone()["id"]
+        if job["config"].get("program"):
+            table="regional_requests" if job["config"].get("regional") else "city_requests"
+            db.execute(f"""insert into {table}(ticket,workspace,run,unit,units,body) values(%s,%s,%s,%s,%s,%s)""",
+                 (ticket,job["workspace"],job["run"],job["unit"],job["charge"],Jsonb(job["body"])))
+        return ticket
 
 
 def wait_seconds(header):
@@ -216,22 +225,7 @@ class Tavily:
             remaining=min(remaining,1000-unrelated-ledger["reserved"]+1)
         return remaining
 
-    def request(self, job, endpoint, payload):
-        if endpoint=="search":
-            body = dict(query=" ".join(payload["query"].split())[:380], search_depth="basic",
-                        max_results=10,auto_parameters=False,include_answer=False,include_raw_content=False)
-            if job.get("config",{}).get("commercial"):
-                body["country"]="germany"
-        elif endpoint=="extract" and 1<=len(payload["urls"])<=5 and all(map(destination,payload["urls"])):
-            body = dict(urls=sorted(set(payload["urls"])),extract_depth="basic",format="text",timeout=10)
-            if payload.get("passage"):
-                body.update(format="markdown",query=clean(payload["passage"],220),chunks_per_source=3)
-        else:
-            raise Gap("Unsupported request.")
-        body["include_usage"]=True
-        encoded=json.dumps(body,sort_keys=True)
-        digest=hashlib.sha256((encoded.casefold() if endpoint=="search" or not any("?" in u for u in body["urls"]) else encoded).encode()).hexdigest()
-        pilot=job.get("config",{}).get("commercial")
+    def _legacy_permit(self,job,pilot):
         if job.get("verification"):
             if not pilot or not self.metered or self.pilot_run!=job["run"]:
                 raise Gap("Invalid verification session")
@@ -250,6 +244,53 @@ class Tavily:
         elif pilot:
             from .pilot import permit
             permit(self,job)
+
+    def request(self, job, endpoint, payload):
+        from . import store
+        program=job.get("config",{}).get("program")
+        if payload.get("depth","basic")!="basic" and not (program and payload.get("depth")=="advanced"
+                and store.DB=="bb_s82_stage" and getattr(self,"phase",None)==program and job.get("operator_run")):
+            raise Gap("Advanced operations require separate two-credit authorization.")
+        if store.DB=="bb_s82_stage" and not getattr(self,"controlled",None):
+            raise Gap("Ordinary recovery staging is offline.")
+        if endpoint=="search":
+            body = dict(query=" ".join(payload["query"].split())[:380], search_depth="basic",
+                        max_results=10,auto_parameters=False,include_answer=False,include_raw_content=False)
+            if job.get("config",{}).get("commercial"):
+                body["country"]="germany"
+        elif endpoint=="extract" and 1<=len(payload["urls"])<=5 and all(map(destination,payload["urls"])):
+            body = dict(urls=sorted(set(payload["urls"])),extract_depth="basic",format="text",timeout=10)
+            if payload.get("passage"):
+                body.update(format="markdown",query=clean(payload["passage"],220),chunks_per_source=3)
+        else:
+            raise Gap("Unsupported request.")
+        if program:
+            if not job.get("operator_run") or getattr(self,"phase",None)!=program:
+                raise Gap("Unauthorised city worker.")
+            depth=payload.get("depth","basic")
+            body[endpoint+"_depth"]=depth
+            if endpoint=="search":
+                body.update(max_results=7 if job["unit"]=="discover" else 4,include_raw_content="text")
+                if job["config"].get("regional"):
+                    body["max_results"]=12 if job["unit"]=="discover" else 7
+            job["charge"]=2 if depth=="advanced" else 1
+            job["body"]=body
+        body["include_usage"]=True
+        scoped=None
+        if job.get("operator_run") or job.get("config",{}).get("engine") or getattr(self,"controlled",None):
+            from .lead_permit import check_live
+            scoped=check_live(self,job,endpoint,body)
+        encoded=json.dumps(body,sort_keys=True)
+        digest=hashlib.sha256((encoded.casefold() if endpoint=="search" or not any("?" in u for u in body["urls"]) else encoded).encode()).hexdigest()
+        pilot=job.get("config",{}).get("commercial")
+        if not (job.get("operator_run") or job.get("config",{}).get("engine")):
+            self._legacy_permit(job,pilot)
+        if program:
+            if job["config"].get("regional"):
+                from .area_control import refresh
+            else:
+                from .lead_program import refresh
+            refresh(self,job)
         ticket=reserve(job,endpoint,digest)
         job["request_stats"]={"reserved":int(not isinstance(ticket,list)),"reported":None}
         if isinstance(ticket,list):
@@ -259,7 +300,10 @@ class Tavily:
         start=time.monotonic()
         try:
             try:
-                if not pilot:
+                if job.get("operator_run"):
+                    from .lead_permit import before_dispatch
+                    before_dispatch(self,job,endpoint,ticket,body)
+                elif not pilot:
                     self.authorize()
             except Retry as exc:
                 status,wait="limited",exc.wait
@@ -279,17 +323,28 @@ class Tavily:
                 r.raise_for_status()
                 raw=bytearray()
                 for part in r.iter_bytes(16384):
-                    if len(raw)+len(part)>1500000 or time.monotonic()-start>32:
+                    if len(raw)+len(part)>(6000000 if job.get('config',{}).get('regional') else 1500000) or time.monotonic()-start>32:
                         raise Gap("Provider response outside safe limits.")
                     raw.extend(part)
                 data=json.loads(raw)
                 reported=(data.get("usage") or {}).get("credits")
-                if type(reported)==int and reported in (0,1):
+                if type(reported)==int and 0<=reported<=(job["charge"] if program else 1):
                     cost=reported
                 if pilot and cost is None:
                     raise Gap("Unexpected charge. Check usage before resuming.")
                 job["request_stats"]["reported"]=cost
-                rows=compact(data,endpoint,directory=bool(job.get("verification") or job.get("workforce_first") or job.get("market") or job.get("focus")))
+                if endpoint=="extract" and job.get("operator_run"):
+                    from .lead_pages import diagnostics
+                    job["url_diagnostics"]=diagnostics(body["urls"],data)
+                rows=compact(data,endpoint,directory=bool(job.get("operator_run") or job.get("verification") or job.get("workforce_first") or job.get("market") or job.get("focus")))
+                if program and endpoint=="search":
+                    raw_items=[item for item in data["results"] if isinstance(item.get("raw_content"),str)
+                               and item["raw_content"].strip()]
+                    for item in compact({"results":raw_items},"extract",directory=True):
+                        rows.append(dict(item,acquisition="search_raw",partial=len(item["text"])>=47990))
+                if scoped:
+                    rows=[item for item in rows if destination(item["url"])==scoped or
+                          destination(item["url"]).endswith("."+scoped)]
                 status="ok"
                 return rows
         except (httpx.HTTPError,ValueError,KeyError,AttributeError,TypeError):

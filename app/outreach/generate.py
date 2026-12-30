@@ -38,6 +38,12 @@ CONSIDERATIONS = {
 
 
 def strategy(row, persona):
+    from .site_copy import selected
+    scene=selected(row,persona)
+    if scene:
+        return dict(persona=persona,topic=scene[0].split("|")[0],cta=row["action"],opportunity=row["question"],
+                    value=row["angle"],planner=False,hypothesis=row["opportunity"],
+                    invitation=scene[4].split("|")[1].format(brand=row["company"],city=row["city"]))
     role = PERSONAS.index(persona)
     kind = row["context"]["kind"]
     topic, *_, cta = STRATEGIES[persona]
@@ -74,8 +80,10 @@ def payload(row, persona, model, version, reverse=False, independent=False):
     else:
         task += "Geben Sie die Kennung der besten Frage zurück."
         props = {"choice": dict(type="string", enum=[k for k,_ in pairs])}
-    brief = dict(role=persona, context=scene.opening.split("|")[0],
-                 next_example=scene.example.split("|")[0] if persona == PERSONAS[0]
+    from .site_copy import selected
+    situation=selected(row,persona)
+    brief = dict(role=persona, context=(situation[1] if situation else scene.opening).split("|")[0],
+                 next_example=(situation[3] if situation else scene.example).split("|")[0] if persona == PERSONAS[0]
                  else strategy(row,persona)["topic"], options=dict(pairs))
     return dict(model=model, stream=False, think=False, keep_alive="3m",
                 options=dict(num_ctx=2048, num_predict=80, temperature=0, seed=version),

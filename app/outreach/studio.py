@@ -69,7 +69,7 @@ def view(p, session, history=None):
         current = active(record, p, campaign.persona) and row["mode"] != MISSING
         version = record["version"] if record else 0
         data = dict(row, version=version, strategy=strategy(row, campaign.persona), messages=[],
-                    status="Superseded" if record else "Not generated", issues=[])
+                    status="Needs review" if p.get("engine_revision") else "Superseded" if record else "Not generated", issues=[])
         if current:
             data.update(record, draft_id=record["id"], company=row["company"], id=row["id"])
             issues = quality(row, campaign.persona, record["messages"],

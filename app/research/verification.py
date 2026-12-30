@@ -11,7 +11,7 @@ CAPS = dict(initial=18, second=10, people=8, lunch=6, recovery=3)
 FLOOR = 708
 
 
-def ledger(db, *, offline=False):
+def ledger(db, *, offline=False, archive=None):
     g = db.execute("select * from verification" + ("" if offline else " for update")).fetchone()
     r = db.execute("""select b.reserved,b.ceiling,p.reserved a,p.closed ac,v.reserved b,v.closed bc,
         m.reserved c,m.closed cc,jsonb_array_length(f.requests) d,f.closed dc,
@@ -24,8 +24,8 @@ def ledger(db, *, offline=False):
     n = len(g["requests"])
     from . import ledger as audit
     if audit.RECEIPTS or g["closed"] or offline:
-        audit.require(g["closed"] and len(audit.manifest(audit.PREFIX)) == 243+n)
-        totals = audit.verify(db, g)
+        audit.require(g["closed"] and len(audit.manifest(audit.PREFIX, archive)) == 243+n)
+        totals = audit.verify(db, g, archive)
         audit.require(totals["tickets"] == r["tickets"] and totals["measured"] == r["measured"])
         audit.require(tuple(r[k] for k in "reserved ceiling a ac b bc c cc d dc e ec".split())
                       == (146,146,14,True,36,True,20,True,15,True,12,True))

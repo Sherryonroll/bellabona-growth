@@ -1,0 +1,57 @@
+#order .more {grid-template-columns: 1.45fr 1fr 1fr .9fr 1fr 1.1fr}
+#order .skip-agency {display:flex;align-items:center;gap:7px;line-height:1.35;min-height:42px}
+#order input[type=checkbox] {width:18px;height:18px;min-height:0;margin:0;accent-color:var(--forest)}
+#allowance,.rankNote,#reviewNote {font-size:.82rem;color:var(--muted);margin:14px 0 0;line-height:1.55}
+#leadResults h2 {font-size:1.28rem}
+#leadFiles {margin:16px 0 0;justify-content:flex-start;gap:10px 24px}
+#leadFiles a {margin:0;color:var(--forest);font-size:.84rem;font-weight:650;text-underline-offset:4px}
+#leadRows td:first-child {min-width:36px;font-weight:700;color:var(--forest)}
+#leadRows td:nth-child(2) {min-width:142px}
+#leadRows td small {display:block;line-height:1.45;margin-top:3px}
+#leadRows .leadOpen {padding:0;min-height:0;color:var(--forest);background:transparent;text-align:left;text-decoration:underline;text-underline-offset:3px;line-height:1.5;font-size:inherit}
+#leadRows tr:hover {background:#f5f8ee}
+#bridge {margin-top:20px;padding-top:16px;border-top:var(--border)}
+#bridge p {margin-top:0}
+.leadFactor {display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:.92rem;text-transform:capitalize}
+.leadFactor progress {width:45%;accent-color:var(--forest)}
+.leadField {padding:14px 0;overflow-wrap:anywhere;border-bottom:var(--border)}
+.leadField summary {font-weight:650;color:var(--forest)}
+.leadQuote {border-left:3px solid #e6a3b8;padding-left:12px}
+#body small {overflow-wrap:anywhere}
+@media(max-width:1250px){#order .more{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:780px){#order .more{grid-template-columns:repeat(2,minmax(0,1fr))}#leadResults .tools input{width:100%}#leadResults td div{min-width:0}#order label{overflow-wrap:anywhere}}
+@media(max-width:480px){#order .more{grid-template-columns:1fr 1fr}#order label:first-child{grid-column:span 2}#leadResults{padding:18px 14px}}
+
+#controlled{background:#fff;border:1px solid #d5e0dc;border-radius:16px;margin:18px 0;padding:20px;color:#143d34}
+#controlled>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:18px}
+#controlled>div span{color:#85440d;background:#ffedd6;border-radius:20px;padding:5px 12px;font-size:14px;font-weight:650}
+#controlled[data-state=ready]>div span{color:#074b39;background:#d9f4e4}
+#controlled dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:18px 0}
+#controlled dl div{background:#f2f7f4;padding:12px;border-radius:10px}
+#controlled dt{font-size:13px}
+#controlled dd{font-size:24px;font-weight:650;margin:5px 0 0;font-variant-numeric:tabular-nums}
+#controlled p{font-size:14px;line-height:1.55;margin:10px 0 0}
+#controlled small{font-size:13px;color:#456359}
+#controlled .pilot-names{border-bottom:1px solid #d5e0dc;padding-bottom:12px}
+
+#planInputs .fieldLine {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:16px;align-items:end}
+#planInputs fieldset {border:0;display:flex;flex-wrap:wrap;gap:12px;padding:0;margin:16px 0}
+#planInputs legend {font-size:.86rem;font-weight:650;padding:0 0 10px}
+#planInputs fieldset label {display:flex;flex-direction:row;align-items:center;gap:6px;margin:0}
+#planInputs {margin:16px 0}
+#planInputs [hidden],#order label[hidden],#evidenceMetrics[hidden]{display:none}
+#order:has(#planInputs:not([hidden])) .more {grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr))}
+#evidenceMetrics h2 {font-size:1.28rem;margin:0}
+#evidenceMode {color:var(--forest);font-size:.86rem;font-weight:650}
+#evidenceFlow,#evidenceBars {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:19px 0}
+#evidenceFlow div {display:grid;gap:6px;background:#f1f5ee;padding:13px;border-radius:10px}
+#evidenceFlow strong {font-variant-numeric:tabular-nums;font-size:1.36rem}
+#evidenceBars {grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:14px 26px}
+#evidenceBars div {display:grid;grid-template-columns:7.6rem minmax(36px,1fr) 4rem;gap:9px;align-items:center;font-size:.81rem}
+#evidenceBars b {text-align:right}
+#evidenceBars progress {accent-color:#146047;width:100%;height:13px}
+#evidenceMetrics details {border-top:var(--border);padding-top:16px}
+#evidenceMetrics summary {cursor:pointer;font-size:.9rem;font-weight:650}
+#evidenceLog {font-size:.89rem;overflow-wrap:anywhere;line-height:1.45}
+#evidenceLog p {margin:14px 0 4px}
+#evidenceLog small {color:var(--muted)}

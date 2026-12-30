@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ..campaign import Strict
 from ..core import Problem
-from . import store, review_queue, founder
+from . import store, review_queue, founder, lead_permit, lead_view, lead_rank
 from .evidence import REQUIRED
 
 research=APIRouter(prefix="/api/v1/research")
@@ -117,6 +117,13 @@ def read(ws,campaign,selected=None,brief=False,weights=None):
         current=next((r for r in history if not selected or r["id"]==selected),None)
         data=dict(history=history,run=current,rows=[],budget=db.execute("select * from totals").fetchone(),
                   revision=campaign.revision,synthetic=store.DB.endswith("_stage"))
+        from . import lead_pilot
+        data["controlled"]=lead_pilot.status(db,campaign)
+        data["permits"]=lead_permit.permits(db,campaign)
+        if data["controlled"] and current and str(current["id"])!=data["controlled"]["id"]:
+            current=data["run"]=None
+        if current and current["config"].get("engine"):
+            return lead_view.view(db,data,current)
         if current:
             run=current["id"]
             if not brief:
@@ -200,6 +207,8 @@ async def download(request:Request,run:UUID,kind:Literal["all","eligible","ready
     data=await query(read,s.workspace,s.campaign,run,False,scoring(weights))
     if not data["run"] or data["ranking"]["revision"]!=ranking:
         raise Problem(409,"stale","Refresh the selected run before exporting.")
+    if data.get("engine"):
+        raise Problem(409,"workflow","Use the selected run's lead exports.")
     if kind in ("founder","handover"):
         if not data.get("portfolio"):
             raise Problem(409,"edition","Refresh the reviewed shortlist before exporting.")
@@ -238,12 +247,66 @@ async def list_runs(request:Request, run:UUID|None=None,brief:bool=False,weights
     return data
 
 
+class EngineLaunch(lead_permit.Config):
+    revision: str
+    request: str
+
+
+class Handoff(Strict):
+    revision: str
+    digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@research.post("/engine")
+async def start_engine(request:Request, body:EngineLaunch):
+    s=request.state.session
+    s.verify(body.revision)
+    campaign=s.campaign
+    if (campaign.city,campaign.persona)!=(body.city,body.persona):
+        raise Problem(409,"campaign","Select the current city and buyer first.")
+    cfg=lead_permit.Config.model_validate(body.model_dump(exclude={"revision","request"}))
+    run=await query(lambda:lead_permit.launch(s.workspace,campaign,cfg,UUID(body.request)))
+    s.verify(body.revision)
+    return {"id":run}
+
+
+@research.post("/{run}/handoff")
+async def handoff(request:Request,run:UUID,body:Handoff):
+    s=request.state.session
+    s.verify(body.revision)
+    result=await query(lead_view.review,s.workspace,s.campaign,run,body.digest)
+    s.verify(body.revision)
+    return result
+
+
+@research.get("/{run}/leads/{kind}")
+async def leads(request:Request,run:UUID,kind:Literal["inventory","ranked","complete"],
+                revision:str,digest:str,q:str="",facet:Literal["all","buyer","signal","missing",
+                "workforce","icp","incumbent","review","complete","local","negative","functional","top"]="all"):
+    s=request.state.session
+    s.verify(revision)
+    data=await query(read,s.workspace,s.campaign,run)
+    if not data.get("engine") or data["ranking"]["revision"]!=digest or len(q)>120:
+        raise Problem(409,"changed","Refresh this run before exporting.")
+    portfolio=data["engine"].get("portfolio")
+    if not portfolio and facet in ("negative","functional","top"):
+        raise Problem(409,"changed","This filter requires a reviewed workplace portfolio.")
+    records=lead_rank.select(data["engine"]["rows"],kind,q,facet)
+    from . import commercial
+    content=await query(commercial.export if portfolio else lead_rank.export,records)
+    s.verify(revision)
+    return Response(content,media_type="text/csv",headers={"Cache-Control":"private, no-store",
+        "Content-Disposition":f'attachment; filename="leads-{run}-{kind}.csv"'})
+
+
 @research.post("")
 async def start(request:Request, body:Launch):
     s=request.state.session
     s.verify(body.revision)
     if (s.campaign.city,s.campaign.persona)!=(body.city,body.persona):
         raise Problem(409,"stale","Select the current campaign first.")
+    if body.commercial:
+        raise Problem(403,"closed","Choose a bound research order before starting.")
     cfg=store.Settings(**body.model_dump(exclude={"revision","request"}))
     campaign=s.campaign
     run=await query(lambda:store.start(s.workspace,campaign.run,body.revision,cfg,UUID(body.request)))
