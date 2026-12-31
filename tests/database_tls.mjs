@@ -4,9 +4,9 @@ import {connection} from '../supabase/functions/intake/connection.mjs'
 import ca from '../supabase/functions/intake/database-ca.mjs'
 
 const origin = 'https://bellabona-lunch-planner.pages.dev'
-const deployment = 'ksfgaolfkfsrhaswmrra_probe'
+const deployment = 'exampleprojectrefabc_probe'
 const host = 'aws-1-eu-west-1.pooler.supabase.com'
-const fixture = 'postgresql://bb_intake.ksfgaolfkfsrhaswmrra:fixture@' + host + ':6543/postgres'
+const fixture = 'postgresql://bb_intake.exampleprojectrefabc:fixture@' + host + ':6543/postgres'
 const {options} = connection(fixture, origin, undefined, deployment, ca)
 
 async function check(client, expectedError) {

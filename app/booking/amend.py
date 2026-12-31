@@ -74,7 +74,8 @@ class AmendmentService:
     def owner(self, session, scope, data, actor):
         if self.booking.practice and data["origin"]=="synthetic" and data["_owner"]==actor:
             return None
-        if self.booking.amendments and data["origin"]=="live" and not self.studio.adapter:
+        if self.booking.amendments and data["origin"]=="live" and (not self.studio.adapter or (
+                getattr(self.studio,"inline",False) and self.studio.used and not self.studio.active)):
             for token,item in list(self.studio.reviews.items()):
                 if (item.report is not None or not item.archive or item.withdrawn
                         or item.owner!=(scope[0],scope[1],session.csrf)
@@ -86,7 +87,7 @@ class AmendmentService:
                 if (o and item.result and not self.studio.hosted and o.origin=="live" and (o.workspace,o.campaign)==scope
                         and o.consent.review==item.archive.scope["request"]
                         and all((o.consent.hosted,o.consent.recording,o.consent.microphone))
-                        and o.call_id==item.call_id and o.recording_available
+                        and o.call_id==item.call_id and (o.recording_available or (item.resumed and item.archive.recording.is_file()))
                         and digest([o.model_dump(),[t.model_dump() for t in item.result.turns]])==data["_version"]):
                     return item
         raise Problem(403,"owner","Unlock this original recording in the private amendment launcher.")

@@ -99,7 +99,9 @@ def planner(kind, role):
 
 
 def choices(row, persona):
-    """Two purpose-specific alternatives. Only the opening question can be model selected."""
+    from . import practice
+    if row.get("practice_copy") and persona in practice.COPY:
+        return practice.variants(persona)
     from . import site_copy
     situation=site_copy.selected(row,persona)
     if situation:return site_copy.options(situation)
@@ -132,6 +134,9 @@ def choices(row, persona):
 
 
 def render(row, persona, index, picks, english=False):
+    from . import practice
+    if row.get("practice_copy") and persona in practice.COPY:
+        return practice.render(row,persona,index,picks[index],english,short_name(row["company"]))
     from . import site_copy
     situation=site_copy.selected(row,persona)
     if situation:return site_copy.render(situation,row,index,picks[index],english,short_name(row["company"]))
@@ -195,6 +200,10 @@ def render(row, persona, index, picks, english=False):
             if kind != "site" and role == 3:
                 tip = "Ein Vergleich mit und ohne Zuschuss würde den Arbeitgeberanteil sichtbar machen.|A comparison with and without a subsidy would show the employer’s share."
             body = tr(tip)+" "+q
+    if row.get("verified_night_gap") and index in (0, 4):
+        body = tr("Wie organisieren Sie bei {brand} das Essen für die Nachtschicht nach Kantinenschluss?|How does {brand} arrange meals for the night shift after the canteen closes?" if index==0 else "Wer koordiniert bei {brand} die Übergabe für das Nachtteam?|Who coordinates the handover for the night team at {brand}?")
+        if index == 0:
+            body += "\n\n"+tr("Ein möglicher Ansatz wäre eine Übergabe vor Schichtbeginn.|One option could be a handover before the shift.")
     if index < 3:
         if english:
             body = f"Hello,\n\n{body}\n\nKind regards,\nBella&Bona"

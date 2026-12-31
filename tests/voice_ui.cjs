@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('fs')
 const {origin,token,turns}=JSON.parse(fs.readFileSync(0,'utf8'))
 const summary=[]
 const {checkBackground}=require('./dashboard_rail.cjs')
-const out='private/s6/final/browser'
+const out=process.env.GROWTH_TEST_94==='1'?'private/acceptance-94-dev/legacy':'private/s6/final/browser'
 fs.mkdirSync(out,{recursive:true})
 async function main(){
  const browser=await chromium.launch({args:['--mute-audio']})
@@ -78,9 +78,13 @@ async function main(){
     if(width>900)await checkBackground(page,png,state)
    }
  }
+ async function confirmRemoval(idName){
+   await id(idName).click()
+   await page.getByRole('button',{name:'Withdraw consent and delete',exact:true}).click()
+ }
  const messages=[]
  page.on('console',msg=>{if(msg.text().includes('PRIVATE_BODY'))fails.push('raw error')})
- for(const [code,expected] of [['join_ice','ICE server'],['create_http_403','HTTP 403'],
+ for(const [code,expected] of [['join_ice','ICE server'],['create_http_403','Retell denied access. Check the operator account and agent.'],
         ['create_timeout','timed out'],['reservation','reservation'],['expired','expired'],
         ['expiry_missing','omitted'],['expiry_elapsed','server before handoff'],['units','invalid join timestamp'],
         ['delay','expired before browser'],['permission_delay','expired before browser'],
@@ -138,7 +142,7 @@ async function main(){
  })
  await id('start').click()
  await page.waitForFunction(()=>window.releaseMock!==undefined)
- await id('recording').uncheck()
+ await confirmRemoval('withdrawActive')
  await wait('outcome','Local copy deleted')
  await page.evaluate(()=>window.releaseMock())
  await page.waitForFunction(()=>window.trackStopped)
@@ -257,7 +261,7 @@ async function main(){
  assert.equal(file.suggestedFilename(),'synthetic-simulation.wav')
  assert.equal(fs.statSync(await file.path()).size,64044)
  await file.delete()
- await id('discard').click();await wait('outcome','Local copy deleted')
+ await confirmRemoval('discard');await wait('outcome','Local copy deleted')
  assert(await id('audio').isHidden())
  await open();await start();await page.evaluate(()=>window.fake.call_ended())
  await wait('capture','Two channels')
@@ -282,10 +286,11 @@ async function main(){
  assert(await id('end').isDisabled())
  await wait('capture','Two channels')
  mode='regular'
- await open();await start();await id('recording').uncheck()
+ await open();await start();await confirmRemoval('withdrawActive')
  await wait('outcome','Local copy deleted');assert.equal(stops,2)
  mode='withdraw'
  await open();await id('start').click()
+ await page.getByRole('button',{name:'Withdraw consent and delete',exact:true}).click()
  await wait('outcome','Local copy deleted')
  await page.evaluate(()=>{window.fake.call_started();window.fake.error();window.fake.call_ended()})
  assert.equal(await id('connection').textContent(),'Disconnected')

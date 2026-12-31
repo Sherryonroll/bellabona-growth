@@ -1,0 +1,107 @@
+.desk-mode {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:16px}
+.desk-mode a {min-height:38px;margin:0;padding:0 15px;color:var(--forest);font-size:.84rem;font-weight:750}
+.desk-mode a[aria-current] {background:var(--forest);color:white}
+.desk-mode a:hover:not([aria-current]) {background:var(--sage)}
+.desk-mode span {color:var(--muted);margin-left:10px;font-size:.81rem}
+#rail[data-area="review"] ~ .workspace:has(.desk-mode) :is(#create,#options,#generate,#batch,#compose,#decision,#one,#translate,#validate,#save) {display:none}
+#rail[data-area="review"] ~ #review #decision {display:none}
+#rail[data-tab] ~ .workspace .simulation {display:inline-flex}
+.calculator {display:block}
+#rail[data-tab] ~ .workspace #settings .criteria {grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+#rail[data-tab] ~ .workspace #settings :is(.criteria label:nth-child(n+3),#discover,#order,#rescore,#preview) {display:none}
+#rehearsal {margin-top:16px;border-radius:var(--radius)}
+#rehearsal h2 {font-size:1.04rem}
+#rehearsal summary {cursor:pointer;color:var(--forest);font-weight:750;font-size:.88rem}
+#rehearsal p,#orderStatus {color:var(--muted);font-size:.875rem;line-height:1.55;margin:9px 0}
+#rehearsal details {padding:12px 0 0}
+#rehearsal #orderProblem {color:#963523}
+#rehearsal #sampleResults details {border-top:var(--border);padding:10px 0}
+#simulation[inert] button {display:none}
+#rehearsal .more {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.calculator .receipt-link {color:var(--active);font-weight:750}
+.calculator header strong,.calculator header span {display:none}
+.calculator header small {margin-left:0}
+.calculator header {justify-content:space-between}
+#detail .source-note {overflow-wrap:anywhere;user-select:all;color:var(--muted)}
+#detail .source-note:empty {display:none}
+@media (max-width:680px) {
+  .desk-mode span {width:100%;margin:4px 0}
+  .workspace > header .compact-brand {display:none}
+  .workspace > header .simulation {font-size:.71rem}
+}
+
+.expiry {position:fixed;inset:auto 12px 12px auto;max-width:min(440px,92vw);padding:16px;background:var(--forest);color:white;z-index:90;border-radius:12px}
+#overviewActions p,#overviewActions a {line-height:1.55;font-size:.92rem;margin:10px 0}
+#overviewActions a {display:inline-block;font-weight:750;color:var(--forest);margin-right:18px}
+.lab-page .work {display:block;max-width:980px;margin:auto}
+#lab summary,.citation summary {cursor:pointer}
+#lab details p,.citation {font-size:.86rem;overflow-wrap:anywhere;line-height:1.55}
+#rail[data-tab] ~ * :focus-visible {outline:3px solid #337555;outline-offset:3px}
+#sourceMode,#slotStatus {color:var(--forest);font-size:.84rem;margin:8px 0;display:block}
+#environment {max-width:100%;margin:12px 0}
+#rail[data-tab] ~ * [hidden] {display:none!important}
+#labHistory button {margin:5px;font-size:.8rem}
+#slotStatus {min-height:1.25em}
+
+.proposals {margin:12px 0}
+.proposals summary {color:var(--forest);font-weight:750;cursor:pointer}
+.proposals summary small {margin-left:10px;font-weight:500}
+.proposals p,.proposals small,#methodNote,#operation {font-size:.84rem;line-height:1.55;overflow-wrap:anywhere}
+.proposals p {margin:10px 0}
+#conceptBrief,#conceptCards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:14px;align-items:end}
+#conceptCards {align-items:stretch}
+#conceptCards article {background:#f1f6ee;border-radius:12px;padding:18px}
+#conceptCards article>div {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#conceptBrief :is(input,select),#conceptCards textarea {background:white;width:100%;border:var(--border);border-radius:8px;min-height:40px;padding:9px;font:inherit;color:var(--forest)}
+#conceptBrief label,#conceptCards label {display:grid;gap:5px;font-size:.81rem;font-weight:650}
+#methodNote {display:block;flex-basis:100%}
+#operation:empty {display:none}
+#operation {margin:8px 0;color:var(--forest)}
+#rail[data-tab] ~ * .intel h3,#rail[data-tab] ~ * #facts h3 {margin-top:9px}
+#copyManual {width:100%;min-height:9em}
+#refs .citation {padding:8px 0;border-top:var(--border)}
+#refs .citation small {user-select:all}
+
+#roleNotes {display:grid;gap:8px}
+#roleNotes label {display:grid;gap:4px;font-size:.81rem}
+#roleNotes :is(input,textarea) {width:100%;min-width:0;padding:9px 12px;border:var(--border);border-radius:8px;color:var(--forest);font:inherit}
+#attendedInfo {padding:14px;background:#f1f6ee;border-radius:12px;font-size:.84rem;line-height:1.55}
+#attendedInfo p {margin:6px 0}
+#deviceState {font-weight:750;color:var(--forest)}
+#wave {max-width:100%;height:42px}
+.booth:has(#wave) .identity {margin:4px 0; padding:6px 0}
+main:not(.assessment7) .booth:has(#wave) .emblem {width:68px;height:68px;margin:6px auto 16px}
+.talk-header {display:grid;gap:12px;min-width:0}
+.talk-header #error:not(:empty) {grid-row:auto;max-width:none;justify-self:start}
+.assessment7 .identity:has(#wave) {grid-template-columns:46px minmax(0,1fr) auto}
+.assessment7 .identity:has(#wave) p {grid-area:2/2}
+.assessment7 .identity #wave {grid-column:1/-1}
+#setupRole {display:block;margin:10px 0 0}
+#rail[data-tab] ~ * .station {align-items:start}
+@media (prefers-reduced-motion:reduce){#wave {display:none}}
+
+#attemptDesk {display:grid;gap:16px;min-width:0;overflow-wrap:anywhere}
+#attemptDesk .heading,.attempt-filter {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#attemptDesk select {max-width:100%;border:var(--border);padding:10px;border-radius:8px;color:var(--forest);font:inherit}
+#attemptList {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px}
+#attemptList article {background:#f4f7f0;border:1px solid #dfe7dd;border-radius:14px;padding:18px;min-width:0}
+#attemptList h3 {font-size:1.04rem;line-height:1.45;color:var(--forest);margin:7px 0}
+#attemptList p,#attemptList small,#resolution small {display:block;line-height:1.6;color:var(--muted)}
+#attemptList :is(button,a) {display:inline-flex;margin:5px 8px 6px 0}
+#attemptList details {margin-top:10px;font-size:.81rem}
+#attemptList summary {cursor:pointer;color:var(--forest)}
+#attemptDesk a,#latestAttempt {font-weight:700;color:var(--forest);text-decoration:underline}
+#permitClock {display:block;margin:6px 0}
+.assessment7:has(.scenario[hidden]) .scenario{display:none!important}
+#resolution {margin-top:14px;padding:14px;background:#eff5eb;border-radius:10px}
+
+
+.assessment7 .archiveStation .booth {grid-column:1/-1}
+.archiveStation .booth > :is(.line,.identity,.controls),.archiveStation .provider[hidden],.archiveStation ~ .safety[hidden] {display:none!important}
+.archiveStation #turns {max-height:28rem}
+.archiveStation #attendedInfo a {display:block;text-decoration:underline;margin:4px 0}
+#resolution {font-size:.92rem;line-height:1.55;overflow-wrap:anywhere}
+#resolution h3 {margin:0 0 6px}
+#resolution p {margin:3px 0}
+#localCue {background:#f1f6ee;padding:10px;border-radius:10px;font-size:.84rem}
+

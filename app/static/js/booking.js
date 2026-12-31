@@ -7,7 +7,9 @@ const practice = root.dataset.mode === 'practice'
 const crm = Boolean($('lookup'))
 const panel = $('caseView')
 const updates = 'BroadcastChannel' in window ? new BroadcastChannel('growth-voice-refresh') : null
-const last = 'bb.booking.last'
+import {keep,restore} from './state.js'
+const attended=new URLSearchParams(location.search).get('talk')==='1'
+const last = attended?'bb.attended.last':'bb.booking.last'
 const when = (value,opts={dateStyle:'medium',timeStyle:'short'}) =>
   new Intl.DateTimeFormat('en-GB',{...opts,timeZone:'Europe/Berlin'}).format(new Date(value))
 const node = (el,tag,text='',cls='') => {
@@ -33,7 +35,7 @@ function failure(err) {
   notice(err.message)
 }
 async function post(path,body={}) {
-  const res = await fetch('/api/v1/booking/'+path,{method:'POST',cache:'no-store',redirect:'error',
+  const res = await fetch((attended?'/attended':'')+'/api/v1/booking/'+path,{method:'POST',cache:'no-store',redirect:'error',
     headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('[name=csrf]').content},
     body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
   if ((path==='recording'||path==='amend/audio') && res.ok) return res.blob()
@@ -141,16 +143,27 @@ function drawDates() {
   drawTimes()
 }
 async function availability() {
+  if($('reloadSlots').disabled)return
+  const label=$('reloadSlots')
+  label.textContent='Refreshing…'
+  const stamp=$('slotStatus')||node(label.parentNode,'small')
+  stamp.id='slotStatus'
+  stamp.setAttribute('role','status')
+  stamp.textContent='Checking test calendar…'
   $('reloadSlots').disabled=true
   try {
     slots=await post('availability')
     if (!slots.some(s=>s.free && s.slot===selected)) selected=null
     if (!slots.some(s=>s.free && s.date===day)) day=slots.find(s=>s.free)?.date
     drawDates()
+    label.textContent='Refresh'
+    stamp.textContent=day?'Updated '+when(Date.now(),{timeStyle:'medium'})+' · Berlin':'No free times. Refresh later.'
     notice(day?'':'No free times in this window. Refresh later.')
   } catch(err) {
     selected=null
     slots=[]
+    label.textContent='Retry'
+    stamp.textContent='Calendar unavailable. Retry to check availability.'
     drawDates()
     failure(err)
   } finally { $('reloadSlots').disabled=false }
@@ -164,9 +177,9 @@ function evidence(el,r) {
   for (const [label,name] of [['Employees','employees'],['Regularly on site','attendance']]) {
     const field=node(metric,'div')
     node(field,'strong',r.changes?.[name] ?? (e[name]!=null?(original[name]?.approx?'≈ ':'')+e[name]:'Unknown'))
-    node(field,'span',label+(r.changes?.[name]!=null?' · corrected':''))
+    node(field,'span',label+(name==='attendance'&&original.shift_scope?' across shifts':'')+(r.changes?.[name]!=null?' · corrected':''))
   }
-  const meals=[e.canteen?'Canteen'+(e.closing?' closes at '+e.closing:''):null,e.home?'Packed lunches':null,
+  const meals=[e.canteen?'Canteen'+(e.closing?' closes at '+e.closing:''):null,e.home?(original.dinner?'Food from home':'Packed lunches'):null,
     e.restaurants?'Restaurants':null,e.cook?'Home cooking':null].filter(Boolean)
   const coverage=x.covered && e.gap?'Conflicting reports · Check turns':x.covered?'All shifts covered':e.gap?'Coverage gap reported':e.later?'Late shifts mentioned':'Unknown'
   const facts=node(el,'dl','','facts7')
@@ -176,7 +189,7 @@ function evidence(el,r) {
     node(row,'dd',value||'Unknown')
   }
   if (get('provider')) meals.push(get('provider')===true?'External provider':get('provider'))
-  fact('Lunch today',get('arrangement',meals.join(' · ')))
+  fact(original.dinner?'Current meals':'Lunch today',get('arrangement',meals.join(' · ')))
   for(const [k,label] of Object.entries({late_shift:'Late shift',frequency:'Attendance pattern',current:'Using service now',expected:'Expected meals',
     satisfaction:'Satisfaction',pain:'Pain point',cuisine:'Cuisine',meal:'Meal preference',price:'Price concern',
     employee_share:'Employee share',objection:'Reviewed objection'})) if(get(k)) fact(label,get(k))
@@ -200,7 +213,7 @@ function evidence(el,r) {
     node(el,'p',o.answer ? 'Emma, turn '+o.response+' · '+o.answer : 'Response unknown')
   }
   const resolved={'Employer contribution':'contribution','Contribution amount':'contribution','Budget amount':'budget','Meal arrangements':'arrangement','Expressed interest':'interest'}
-  const missing=c.missing.filter(s=>!edits[resolved[s]] && !(s==='Total employees' && r.changes?.employees) &&
+  const missing=c.missing.filter(s=>!(r.stopped&&s==='Expressed interest') && !edits[resolved[s]] && !(s==='Total employees' && r.changes?.employees) &&
     !(s==='Office attendance' && r.changes?.attendance!=null))
   if (missing.length) {
     node(el,'h3','Still unknown')
@@ -226,7 +239,7 @@ function evidence(el,r) {
   }
   r.turns.forEach((t,i)=>node(details,'p',(i+1)+' · '+(t.role==='user'?'Buyer':'Emma')+' · '+t.content))
   node(details,'p',r.recording?'Private recording · Open the authorized Voice Studio review for playback.':'No recording attached.')
-  if (r.playable && crm) {
+  if (r.playable && crm && (attended||!document.getElementById('rail')?.dataset.tab)) {
     const play=button(details,'Load private recording',async()=>{
       play.disabled=true
       try {
@@ -270,6 +283,7 @@ function outcome(el,r) {
     if (r.blocked || !r.valid) node(block,'p',r.blocked || 'Offer expired. A fresh agreement is required.')
   } else node(block,'p',r.stopped?'Closed · No further contact':'No complete, confirmed appointment. Save the review without booking.')
   if (r.validation && !r.saved && (!practice||r.evidence.demo||r.evidence.tasting||r.evidence.date)) {
+    if(attended)node(block,'h3','Final readback and agreement')
     const list=node(block,'dl','','facts7 gates')
     for (const [label,v] of Object.entries(r.validation.checks)) {
       const row=node(list,'div')
@@ -282,7 +296,7 @@ function outcome(el,r) {
   node(block,'p',(r.saved?r.action:r.commercial.action) || 'Closed · No follow-up task')
   if (r.saved) {
     node(block,'small','Human reviewed · CRM updated'+(r.action?' · Task created':''))
-    if (!crm) link(block,'Open CRM record','/crm?view=voice#'+r.id)
+    if (!crm) link(block,'Open CRM record','/crm?view=voice'+(attended?'&talk=1':'')+'#'+r.id)
   }
 }
 
@@ -300,6 +314,26 @@ function review(r,focus=true) {
   const intro=node(head,'div')
   node(intro,'h2',r.company)
   node(intro,'p',r.persona+' · '+(r.evidence.location||'Location unknown')+' · '+(r.origin==='live'?'Recorded simulation':'Synthetic conversation'))
+  if (practice && !crm && r.origin==='synthetic' && r.turns.length) {
+    const transcript=node(panel,'dialog','','script9')
+    transcript.setAttribute('aria-label','Synthetic conversation with Emma')
+    const bar=node(transcript,'div','','heading')
+    const title=node(bar,'div')
+    node(title,'h2','Emma & '+r.persona)
+    node(title,'p','Synthetic conversation · '+r.turns.length+' turns · No live audio')
+    button(bar,'Close',()=>transcript.close())
+    const turns=node(transcript,'ol')
+    for (const [i,t] of r.turns.entries()) {
+      const buyer=t.role==='user'
+      const row=node(turns,'li','',buyer?'buyer':'emma')
+      node(row,'strong',(buyer?'Buyer':'Emma')+' · '+(i+1))
+      node(row,'span',t.content)
+    }
+    button(intro,'View conversation',()=>{
+      transcript.showModal()
+      transcript.scrollTop=0
+    },'secondary scriptOpen9')
+  }
   node(head,'span',r.saved?'Reviewed':'Human review required','badge7')
   node(panel,'p',r.summary || r.commercial.summary,'summary7')
   const columns=node(panel,'div','','review7')
@@ -310,7 +344,7 @@ function review(r,focus=true) {
   if (crm && r.saved) {
     if (r.can_amend && !r.stopped) button(side,'Review and amend',()=>amend(r),'')
     else if (!r.booking && !r.stopped && r.origin==='live') node(side,'p',r.amendments_ready?
-      'Use the private amendment launcher and unlock this recording in Voice Studio.':'Local amendment storage is not enabled.')
+      attended?'Open this recording in -History before reviewing amendments.':'Use the private amendment launcher and unlock this recording in Voice Studio.':'Local amendment storage is not enabled.')
     if (r.original) {
       const log=node(side,'details')
       node(log,'summary','Amendment history · '+r.amendments.length)
@@ -332,7 +366,7 @@ function review(r,focus=true) {
   if (!crm) {
     if (!r.saved) approval(side,r)
     if (practice) button(side,'New role-play',reset)
-    if (practice) button(side,'Withdraw simulation',async()=>{
+    if (practice && !document.getElementById('rail')?.dataset.tab) button(side,'Withdraw simulation',async()=>{
       if (saving || !confirm('Remove this simulation, release its test slot and remove its CRM task?')) return
       try {
         await post('withdraw',{id:r.id})
@@ -763,7 +797,7 @@ async function start() {
 }
 
 function setup() {
-  if (practice) paintCity('Nuremberg')
+  if (practice) paintCity(document.getElementById('scenarioMarket')?.dataset.city||'Nuremberg')
   else {
     captions()
     if (matchMedia('(max-width:760px)').matches) $('cues').open=false
@@ -771,7 +805,20 @@ function setup() {
   }
   $('reloadSlots').onclick=availability
   $('example').onchange=choose
-  if (practice) $('generate').onclick=start
+  if (practice) {
+    $('generate').onclick=start
+    const market=$('scenarioMarket')
+    const saved=restore('voice')
+    const role=market?.dataset.role
+    if(role&&[...$('role').options].some(o=>o.value===role))$('role').value=role
+    if(saved){
+      if(!market||saved.campaign===market.dataset.id)$('role').value=saved.role
+      $('example').value=saved.example
+      day=saved.day
+      selected=saved.selected
+    }
+    window.addEventListener('pagehide',()=>keep('voice',{day,selected,campaign:market?.dataset.id,role:$('role').value,example:$('example').value}))
+  }
   const seq=++generation
   const saved=sessionStorage.getItem(last)
   if (saved && practice) {
@@ -799,8 +846,11 @@ function setup() {
 }
 
 function inbox() {
-  let page=0,dirty=false,request=0,arrivalTimer
-  let filters={term:'',status:'',upcoming:false}
+  const inboxKey=attended?'interactiveInbox':'voiceInbox'
+  const record=restore(inboxKey)
+  let page=record?.page||0,dirty=false,request=0,arrivalTimer
+  let filters=record?.filters||{term:'',status:'',upcoming:false}
+  window.addEventListener('pagehide',()=>keep(inboxKey,{page,filters,id:current?.id}))
   const results=$('results')
   const toggle=$('upcoming')
   for(const name of ['Conversation completed','Further discovery required','Interested','Pricing concern',
@@ -822,6 +872,7 @@ function inbox() {
     }
     node(b,'strong',r.company,'company7')
     node(b,'span',r.persona)
+    if(r.scenario_market)node(b,'small','Scripted · '+r.scenario_market.city+' · '+r.scenario_market.campaign)
     node(b,'span',r.status,'listState')
     node(b,'time','Created '+when(r.created)+' Berlin','created7').dateTime=r.created
     return b
@@ -885,7 +936,7 @@ function inbox() {
       if (list.limited) node(results,'p',filters.upcoming?'Searching the next 500 appointments.':'Searching the latest 500 records.')
       for(const r of list.items) entry(r)
       if (!list.items.length) {
-        node(results,'p',filters.upcoming?'No upcoming appointments match.':'No matching reviews.')
+        node(results,'p',filters.upcoming?'No upcoming appointments match.':attended?'No reviewed decisions match. Check the attempt list above.':'No matching reviews.')
         link(results,'Open Voice Studio','/voice')
       }
       const paging=node(results,'div','','heading')
@@ -941,7 +992,10 @@ function inbox() {
     refresh()
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && (dirty||!updates)) refresh()})
-  const id=location.hash.slice(1)
+  $('term').value=filters.term
+  $('stage').value=filters.status
+  toggle.setAttribute('aria-pressed',String(filters.upcoming))
+  const id=location.hash.slice(1)||record?.id
   load(/^[a-f0-9-]{36}$/.test(id)?id:'')
 }
 if (crm) inbox()

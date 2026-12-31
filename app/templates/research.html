@@ -16,6 +16,13 @@
 <main id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
 <section class="campaign" data-city="{{ campaign.city }}">{% include "skyline.html" %}
 <div class="scope"><h1 id="cityTitle">{{ campaign.city }}</h1><p>Workplace lunch research</p></div></section>
+{% if request.state.tab is defined %}
+<link rel="stylesheet" href="/static/css/targets.css">
+<section class="panel" id="target95" aria-label="Campaign workspace"><p>Reading local campaign…</p></section>
+<script type="module" src="/static/js/targets.js"></script>
+<div id="offline951" hidden>{% include "order.html" %}</div>
+<details id="publication951"><summary>Original publication &amp; exports</summary>
+{% endif %}
 <section id="controlled" aria-label="Controlled research preflight" hidden></section>
 <form id="settings" autocomplete="off">
 <div class="criteria">
@@ -67,6 +74,7 @@
 <span id="weightStatus" role="status"></span></details>
 <p id="preview"></p></form>
 <p id="error" role="alert" hidden></p>
+
 <section class="tracker" aria-label="Progress">
 <div class="tools"><strong id="stage" role="status">Loading research…</strong>
 <select id="history" aria-label="Research history"></select>
@@ -108,6 +116,7 @@
 <p id="empty">Loading…</p>
 <div class="tools foot"><span id="page"></span><button class="secondary" id="prev">Previous</button><button class="secondary" id="next">Next</button></div>
 </section>
+{% if request.state.tab is defined %}</details>{% endif %}
 </main></div>
 <dialog id="detail" aria-labelledby="name"><div class="tools top"><h2 id="name"></h2>
 <button class="secondary" id="close" autofocus>Close</button></div><div id="body"></div></dialog>

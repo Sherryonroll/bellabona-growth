@@ -9,7 +9,8 @@ from dataclasses import dataclass
 
 from ..core import ROOT
 
-VAULT = ROOT.parent / "private" / "retell"
+from .. import demo_paths
+VAULT = demo_paths.resource("retell") if demo_paths.ATTENDED else ROOT.parent / "private" / "retell"
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,4096}")
 
 
@@ -18,6 +19,7 @@ class Credentials:
     agent: str
     key: str
     fingerprint: str
+    development: bool = False
 
 
 class VoiceError(Exception):
@@ -70,7 +72,7 @@ def unlock() -> Credentials:
                         "-Command", r". .\tools\setup_retell.ps1; Assert-RetellAccess private\retell; "
                         r"Assert-RetellAccess private\retell\credentials.dpapi"],
                        env={**os.environ, "PSModulePath": str(exe.parent / "Modules")},
-                       cwd=ROOT.parent, check=True, timeout=10, stdin=subprocess.DEVNULL,
+                       cwd=VAULT.parent.parent, check=True, timeout=10, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         data = ciphertext(VAULT)
 

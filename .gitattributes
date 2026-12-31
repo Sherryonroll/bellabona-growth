@@ -1,0 +1,22 @@
+# Preserve the exact bytes expected by the existing discovery source check.
+# Do not change the stored pin to compensate for a checkout conversion.
+/app/research/*.py text eol=crlf
+/app/access.py text eol=crlf
+/app/campaign.py text eol=crlf
+/app/gpu.py text eol=crlf
+/app/main.py text eol=crlf
+/app/voice/archive.py text eol=crlf
+/app/voice/vault.py text eol=crlf
+/app/demo_paths.py text eol=lf
+/app/static/js/targets.js text eol=lf
+/Review-Discovery.ps1 text eol=lf
+/tools/campaigns.py text eol=lf
+/tools/city_records.py text eol=lf
+/tools/discovery951.py text eol=crlf
+/tools/municipalities.py text eol=lf
+/tools/order95.py text eol=crlf
+/tools/targeting.py text eol=lf
+/tools/unified.py text eol=lf
+/tools/gv100.json -text
+*.woff2 binary
+*.png binary

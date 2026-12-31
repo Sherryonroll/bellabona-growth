@@ -3,7 +3,13 @@ const $ = id => document.getElementById(id)
 const form = document.querySelector('form')
 const date = v => new Date(v).toLocaleString('en-GB',{timeZone:'Europe/Berlin'}) + ' Berlin'
 const euro = n => new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(n/100)
-let page = 0, filters = {}, current
+import {keep,restore} from './state.js'
+const environment = $("environment")
+let hosted=false, loading=false
+const saved=restore('inbox')
+let page = saved?.page||0, filters = saved?.filters||{}, current=saved?.current
+for(const [key,value] of Object.entries(filters))if(form.elements.namedItem(key))form.elements.namedItem(key).value=value
+window.addEventListener('pagehide',()=>!hosted&&keep('inbox',{page,filters,current}))
 function add(root, tag, text) {
   const node = document.createElement(tag)
   node.textContent = text
@@ -12,7 +18,7 @@ function add(root, tag, text) {
 }
 async function post(path,body) {
   const res = await fetch('/api/v1/crm/'+path,{method:'POST',body:JSON.stringify(body),
-    signal:AbortSignal.timeout(9000),headers:{'Content-Type':'application/json',
+    signal:AbortSignal.timeout(13000),headers:{'Content-Type':'application/json',
     'X-CSRF-Token':document.querySelector('[name=csrf]').content}})
   if(!res.ok) throw res.status
   return res.json()
@@ -59,6 +65,7 @@ function detail(item,focus=false) {
   stats.className = 'metrics'
   metrics(stats,[['Office size',item.people],['Meals / week',estimate.weekly],
     ['Meals · '+plan.weeks+(plan.weeks===1?' week':' weeks'),estimate.meals],['Employer total',euro(estimate.employer)]])
+  if(estimate.employee)add(root,'p','Employee total '+estimate.employee.map(euro).join(' – ')+' · after subsidy')
   add(root,'p','Gross meal value '+estimate.gross.map(euro).join(' – ')+' · Before subsidy, not revenue')
   const action = add(root,'div','')
   action.className = 'suggestion'
@@ -66,7 +73,8 @@ function detail(item,focus=false) {
   add(copy,'h3',item.stage==='Completed'?'Internal review complete':item.title)
   add(copy,'p',recommend(item))
   add(copy,'small',item.assigned_to+(item.stage==='Completed'?' · Closed':' · Due '+date(item.due)))
-  if(item.stage!=='Completed') {
+  if(hosted||item.archived) add(action,'small',hosted?'Hosted · read only':'Archive · read only')
+  else if(item.stage!=='Completed') {
     const target = item.stage==='Pending'?'In review':'Completed'
     add(action,'button',target==='Completed'?'Complete task':'Start review').onclick = () =>
       load({task:item.task,expected:item.stage,target})
@@ -103,12 +111,16 @@ function detail(item,focus=false) {
   if(focus) root.focus()
 }
 async function load(change) {
+  if(loading || (hosted&&change))return
+  loading=true
+  if(environment)environment.disabled=true
   const identity = change ? $('record').querySelector('h2').textContent+' · '+current.slice(-8) : ''
   let saved = ''
   $('feedback').textContent = change?'Updating…':'Loading enquiries…'
   form.inert = $('refresh').disabled = true
   $('paging').hidden = true
   $('counts').replaceChildren()
+  $('record').replaceChildren()
   $('record').hidden = true
   $('list').replaceChildren()
   $('next').disabled = $('prev').disabled = true
@@ -118,10 +130,10 @@ async function load(change) {
       await post('move',change)
       saved = identity+' · '+change.target+' saved. '
     }
-    const {items,more,counts} = await post('search',{...filters,page})
+    const {items,more,counts} = await post(hosted?'hosted':'search',{...filters,page})
     metrics($('counts'),[['Enquiries',counts.total],['Pending',counts.pending],['In review',counts.reviewing],['Completed',counts.completed]])
     $('paging').hidden = !page && !more
-    $('feedback').textContent = saved+(items.length?'':'No enquiries here. Check your filters or submit a fictional plan.')
+    $('feedback').textContent = saved+(hosted?'Hosted · read only':'Local simulation')+' · '+(items.length?'Refreshed '+new Date().toLocaleTimeString():'No matches. Check your filters.')
     for(const item of items) {
       const row = add($('list'),'button','')
       row.dataset.id = item.receipt
@@ -140,11 +152,25 @@ async function load(change) {
     } else if(items.length) detail(match||items[0],!!change)
   } catch(status) {
     $('feedback').textContent = saved+(status===401?'Session expired. Reopen the private launcher.':
-      status===409?'Task changed. Refresh to see the latest status.':'CRM unavailable. Check storage and retry.')
+      status===409?'Task changed. Refresh to see the latest status.':hosted?'Hosted view unavailable. Check the operator connection and retry. Local records are separate.':'CRM unavailable. Check storage and retry.')
     $('refresh').textContent = 'Retry'
-  } finally { form.inert = $('refresh').disabled = false }
+  } finally { loading=false; if(environment)environment.disabled=false; form.inert = $('refresh').disabled = false }
 }
-$('refresh').onclick = () => load()
+if(environment)environment.onchange=()=>{
+  hosted=environment.value==='hosted'
+  $('sourceMode').textContent=hosted?'Hosted assessment · Read only · No imports or task changes':'Local simulation · fictional enquiries'
+  current=null
+  if(hosted){
+    filters={};page=0
+    for(const key of ['search','city','stage'])form.elements[key].value=''
+    $('record').hidden=$('paging').hidden=true
+    for(const name of ['list','record','counts'])$(name).replaceChildren()
+    $('feedback').textContent='Enter a receipt or filter, then apply. Leave filters empty to read the hosted list.'
+    $('filters').open=true
+    form.elements.search.focus()
+  }else form.reset()
+}
+$('refresh').onclick = () => hosted ? form.requestSubmit() : load()
 $('prev').onclick = () => {page--;load()}
 $('next').onclick = () => {page++;load()}
 const mobile = matchMedia('(max-width:760px)')

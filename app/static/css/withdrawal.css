@@ -1,0 +1,8 @@
+dialog.voiceWithdrawal {width:min(440px,92vw);border:0;border-radius:20px;padding:24px;color:var(--forest);background:white;box-shadow:0 12px 60px #102f2630}
+dialog.voiceWithdrawal::backdrop {background:#0d281fb3}
+dialog.voiceWithdrawal p {font-size:.92rem;line-height:1.55;margin:12px 0 20px}
+dialog.voiceWithdrawal button {display:block;width:100%;margin-top:10px;white-space:normal}
+dialog.voiceWithdrawal button.secondary,button.withdrawLink {color:#963d25;border-color:#e2c6bb}
+button.withdrawLink {background:transparent;text-decoration:underline;font-size:.81rem;min-height:40px;padding:8px;white-space:normal}
+#keepNotice {display:block;font-size:.83rem;color:var(--muted);line-height:1.5;margin:6px 0}
+#withdrawActive[hidden],#discard[hidden] {display:none!important}

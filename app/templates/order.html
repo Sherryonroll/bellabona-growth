@@ -1,0 +1,28 @@
+<section class="directory rehearsal" id="rehearsal" hidden aria-labelledby="marketMode">
+  <div class="tools"><h2 id="marketMode">Research access</h2><span class="tag">Live research off</span></div>
+  <p id="marketReason"></p>
+  <details id="demoOptions">
+    <summary>Offline simulation · fictional companies</summary>
+    <p>Changes here affect the simulation only. No credits are spent. Results stay separate from saved research and outreach.</p>
+    <form id="simulation">
+      <div class="more">
+        <label>Target companies<input type="number" min="1" max="30" name="target" value="6" required></label>
+        <label>Research area<select name="area"><option value="city">City only</option><option value="nearby">City + prepared towns</option></select></label>
+        <label>Evidence scope<select name="coverage"><option value="site">Workplace</option><option value="extended">Workplace + careers</option></select></label>
+        <label>Max. simulated units<input type="number" name="allowance" min="1" max="60" required value="12"></label>
+      </div>
+      <p id="estimateUnits"></p>
+      <button id="reviewPlan">Review simulated order</button>
+    </form>
+    <div id="orderStatus" role="status"></div>
+    <p id="orderProblem" role="alert"></p>
+    <div class="tools">
+      <button id="approvePlan" hidden>Approve offline simulation</button>
+      <button id="stopPlan" class="secondary" hidden>Cancel remaining work</button>
+    </div>
+    <div id="sampleResults"></div>
+  </details>
+  <details><summary>How to enable live research</summary>
+    <p>Use a separate operator launch. Prepare the location and coverage first. An authorized operator must issue a time-limited order for the city, buyer and budget and start its matching worker. The worker checks outstanding usage and the protected reserve before each paid request. This session cannot issue or use live grants.</p>
+  </details>
+</section>

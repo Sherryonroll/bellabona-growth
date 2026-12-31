@@ -58,6 +58,9 @@ def start_failure(reason):
 
 def operator():
     from ..research.store import PRIVATE
+    from .. import demo_paths
+    if demo_paths.ATTENDED:
+        PRIVATE=demo_paths.resource("bb_s3")
     try:
         return str(UUID((PRIVATE / "operator").read_text().strip()))
     except (OSError, ValueError):
@@ -131,6 +134,10 @@ class Receipt(Strict):
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class Withdrawal(Receipt):
+    confirmation: Literal["withdraw-and-delete","spoken"]
+
+
 class Finish(Receipt):
     refused: bool = False
 
@@ -188,19 +195,28 @@ class Review:
     monitor: Transcript | None = None
     scenario: str = SCENARIO
     refusal: bool = False
+    resumed: bool = False
+    processing: bool = False
+    cue_key: str = ""
+    cue: str = ""
 
     def presentation(self):
-        return dict(**self.outcome.model_dump(exclude={"workspace","campaign","consent","call_id"}),
-                    transcript=self.result.turns)
+        view=self.outcome.model_dump(exclude={"workspace","campaign","consent","call_id"})
+        if self.result.recording:
+            view["recording_available"]=True
+        if self.resumed:
+            self.archive.require_consent()
+            view["recording_available"]=self.archive.recording.is_file() and not self.archive.recording.is_symlink()
+        return dict(**view,transcript=self.result.turns)
 
-    def discard(self):
+    def discard(self,reason="withdrawal"):
         self.withdrawn = True
         if self.monitor:
             self.monitor.close()
             self.monitor = None
         self.result = self.outcome = None
         if self.archive:
-            self.archive.discard()
+            self.archive.discard(reason)
 
 
 class Studio:
@@ -217,6 +233,10 @@ class Studio:
         self.active = None
         self.deadline = 0
         self.used = False
+        self.archive_mode = False
+        self.results_access = False
+        self.calendar_source = None
+        self.development_pin = None
         self.ledger_factory = Ledger
         self.archive_factory = Archive
 
@@ -260,6 +280,8 @@ class Studio:
                        and item.result.duration_ms > 0 and {t.role for t in item.result.turns} == {"user","agent"}),None)
         stored, r = self.snapshot()
         return dict(origin=self.origin, scenario=SCENARIO, reserve=RESERVE_CENTS, remaining_ms=self.remaining_ms if self.hosted else None,
+                    development=bool(self.development_pin and self.calendar_source),
+                    archive_mode=self.archive_mode, permit_seconds=max(0,int(self.deadline-time.monotonic())) if self.hosted else 0,
                     credentials=stored, authenticated=bool(r), version=r.version if r else None,
                     checked=datetime.fromtimestamp(r.checked, timezone.utc).strftime("%d %b %Y, %H:%M UTC") if r else None,
                     published=r.published if r else None, details=bool(r and not r.detail_errors),
@@ -320,6 +342,16 @@ class Studio:
                     self.find(session, body.review)
                     if time.monotonic() >= self.deadline:
                         raise VoiceError("expired")
+                    if self.adapter.creds.development:
+                        from .history import calendar_approved
+                        if not calendar_approved(self) or not self.calendar_source:
+                            raise VoiceError("calendar_unavailable")
+                        self.adapter.calendar_snapshot=await asyncio.to_thread(self.calendar_source,item.owner[:2])
+                        if not self.adapter.calendar_snapshot:
+                            raise VoiceError("calendar_unavailable")
+                        self.find(session,body.review)
+                        if time.monotonic()>=self.deadline:
+                            raise VoiceError("expired")
                     stage = "storage"
                     item.ledger = self.ledger_factory(*item.owner[:2])
                     item.archive = self.archive_factory(*item.owner[:2], body.review)
@@ -329,6 +361,7 @@ class Studio:
                         "scenario":SCENARIO, "variables":variables(item.persona), "origin":self.origin,
                         "persona":item.persona, "simulation":True,
                         "configuration":report.configuration, "credential":report.credential,
+                        "profile":"development94" if self.adapter.creds.development else "original",
                         "version":report.version, "approved":True,
                         "consent":body.model_dump(exclude={"review"})}, report.duration_ms)
                     self.used = True
@@ -382,13 +415,16 @@ class Studio:
                 return item.presentation()
             if not self.adapter or not item.call_id or item.withdrawn:
                 raise Problem(409, "missing", "No call is associated with this review.")
+            item.processing=True
             item.refusal |= refused
             if item.monitor and item.monitor.stop == "withdraw":
-                item.discard()
+                item.discard("spoken_caption")
                 return {"withdrawn": True}
             if item.monitor:
                 item.refusal |= item.monitor.stop == "refuse"
                 item.monitor.close()
+            if item.refusal and isinstance(item.archive,Archive):
+                item.archive.stop_followup()
             if not item.outcome or not item.result.recording or not item.result.turns:
                 try:
                     result = await self.adapter.result(item.report, item.call_id)
@@ -402,10 +438,12 @@ class Studio:
                         await asyncio.to_thread(item.ledger.settle, token, item.call_id, 0, 0)
                     return {"unjoined":True}
                 if withdrawn(result.turns):
-                    item.discard()
+                    item.discard("spoken_result")
                     if item.ledger and result.cents is not None:
                         await asyncio.to_thread(item.ledger.settle, token, item.call_id, math.ceil(result.cents), result.duration_ms)
                     return {"withdrawn": True}
+                if isinstance(item.archive,Archive) and not item.archive.notes.exists():
+                    await asyncio.to_thread(item.archive.checkpoint_result,result,item.refusal)
                 if result.cents is None:
                     raise Problem(503, "cost", "Cost pending. Credit reservation retained.")
                 flags = []
@@ -429,8 +467,21 @@ class Studio:
                     duration_ms=result.duration_ms, cost_cents=result.cents, recording_available=bool(result.recording))
                 if item.ledger:
                     try:
-                        await asyncio.to_thread(item.archive.save, outcome.model_dump(), result)
+                        preserve=False
+                        if isinstance(item.archive,Archive) and item.archive.notes.exists():
+                            saved=item.archive.read(item.archive.notes)
+                            old=saved["result"]
+                            if (old.get("turns") and old["turns"]!=result.model_dump()["turns"]
+                                    or old.get("cents")!=result.cents or old.get("duration_ms")!=result.duration_ms):
+                                raise VoiceError("result_changed")
+                            if old.get("turns"):
+                                outcome=Outcome.model_validate(saved["outcome"])
+                                preserve=True
+                        if not preserve:
+                            await asyncio.to_thread(item.archive.save, outcome.model_dump(), result)
                         await asyncio.to_thread(item.ledger.settle, token, item.call_id, math.ceil(result.cents), result.duration_ms)
+                        if isinstance(item.archive,Archive):
+                            item.archive.pending.unlink(missing_ok=True)
                     except (VoiceError, OSError):
                         raise Problem(503, "save", "Save interrupted. Retry this same review.") from None
                 if not item.outcome:
@@ -440,6 +491,28 @@ class Studio:
                 item.result, item.outcome = result, outcome
             self.find(session, token)
             return item.presentation()
+
+
+def operator_cue(rows,persona,now):
+    """Provisional local aid. No tools, writes, availability claims or audio."""
+    from .provider import Turn
+    from ..booking.coach import coach
+    from ..booking.preference import preference
+    if sum(len(r["content"]) for r in rows)>12000:
+        return ""
+    turns=[Turn(role=r["role"],content=r["content"]) for r in rows if r["content"].strip()]
+    if not turns or turns[-1].role!="user":
+        return ""
+    guide=coach(turns,persona)
+    d=preference(turns,now,None)
+    if d["status"]=="Withdrawn preference":
+        return "Appointment preference withdrawn. No active request."
+    parts=[]
+    if d.get("date"):
+        parts.append(" ".join(filter(None,[d["weekday"],d["date"],d.get("time"),d["status"]])))
+    if guide["repeats"] or not parts:
+        parts.append(guide["action"])
+    return " · ".join(parts)
 
 
 def voice_router(templates, studio):
@@ -468,7 +541,26 @@ def voice_router(templates, studio):
 
     @router.post("/api/v1/voice/finish")
     async def finish(request: Request, body: Finish):
-        return await studio.finish(request.state.session, body.review, body.refused)
+        session=request.state.session
+        data=await studio.finish(session, body.review, body.refused)
+        booking=getattr(request.app.state,"attended",None)
+        if booking and data.get("transcript"):
+            from ..booking.preference import preference
+            from ..booking.coach import coach
+            from ..core import Problem as BookingProblem
+            turns=data["transcript"]
+            try:
+                now=datetime.now(timezone.utc)
+                started=data.get("started_ms")
+                anchor=datetime.fromtimestamp(started/1000,timezone.utc) if started else now
+                slots=None
+                if abs((now-anchor).total_seconds())<600:
+                    slots=await asyncio.to_thread(booking.store.slots,booking.scope(session))
+                data["preference"]=preference(turns,anchor,slots,booking.store.calendar)
+                data["guidance"]=coach(turns,data["persona"])
+            except (BookingProblem,ValueError,OverflowError,OSError):
+                data["preference"]=None
+        return data
 
     @router.post("/api/v1/voice/captions")
     async def captions(request: Request, body: Receipt):
@@ -483,18 +575,40 @@ def voice_router(templates, studio):
         turns=sorted(item.monitor.items.values(), key=lambda row:row["time"])
         reasons={stop_reason(row["content"]) for row in turns if row["role"]=="user"}
         if "withdraw" in reasons or item.monitor.stop=="withdraw":
-            item.discard()
+            item.discard("spoken_caption")
             return {"status":"withdraw","turns":[]}
         if "refuse" in reasons or item.monitor.stop=="refuse":
             item.refusal=True
+            if isinstance(item.archive,Archive):
+                item.archive.stop_followup()
             return {"status":"refuse","turns":[]}
-        return {"status":item.monitor.status, "turns":turns}
+        if turns and getattr(request.app.state,"attended",None):
+            signature=hashlib.sha256(repr(turns).encode()).hexdigest()
+            if item.cue_key!=signature:
+                try:
+                    item.cue=operator_cue(turns,item.persona,datetime.now(timezone.utc))
+                except (ValueError,OverflowError):
+                    item.cue=""
+                item.cue_key=signature
+        return {"status":item.monitor.status, "turns":turns, "cue":item.cue}
+
+    @router.post("/api/v1/voice/cancel")
+    async def cancel(request: Request, body: Receipt):
+        async with studio.lock:
+            item=studio.find(request.state.session,body.review)
+            if item.consumed or item.archive or item.call_id:
+                raise Problem(409,"used","Only an unused approval can be cancelled.")
+            del studio.reviews[body.review]
+            return {"cancelled":True}
 
     @router.post("/api/v1/voice/discard")
-    async def discard(request: Request, body: Receipt):
+    async def discard(request: Request, body: Withdrawal):
         async with studio.lock:
             item = studio.find(request.state.session, body.review)
-            item.discard()
+            if body.confirmation=="spoken" and not item.withdrawn:
+                raise Problem(403,"confirmation","A spoken withdrawal was not verified.")
+            if not item.withdrawn:
+                item.discard("confirmed_control")
             if studio.active == body.review:
                 studio.active = None
             booking = request.app.state.booking
@@ -528,8 +642,11 @@ def voice_router(templates, studio):
                     # Ask for a current signed URL. Never return it to the browser.
                     refreshed = await studio.adapter.result(item.report, item.call_id)
                     if item.withdrawn or withdrawn(refreshed.turns):
-                        item.discard()
+                        item.discard("spoken_audio_check")
                         raise VoiceError("withdrawn")
+                    if (refreshed.duration_ms!=item.result.duration_ms or refreshed.cents!=item.result.cents
+                            or refreshed.turns!=item.result.turns):
+                        raise VoiceError("result_changed")
                     item.result = refreshed
                 content = await studio.adapter.download(item.result)
                 if item.archive and not item.withdrawn:
@@ -553,7 +670,8 @@ def voice_router(templates, studio):
                  "events.js": "eventemitter3/dist/eventemitter3.esm.min.js"}
         if module not in paths:
             raise Problem(404, "sdk", "Unknown module.")
-        source = (ROOT.parent / "node_modules" / paths[module]).read_text(encoding="utf-8")
+        folder=ROOT.parents[3] if getattr(request.app.state.access,"unified",False) else ROOT.parent
+        source = (folder / "node_modules" / paths[module]).read_text(encoding="utf-8")
         if module == "client.js":
             source = browser_module(source)
         return Response(source, media_type="text/javascript")

@@ -1,7 +1,8 @@
 import './rail.js'
+import {confirmWithdrawal} from './withdrawal.js'
 import {paintCity} from './city.js'
 
-paintCity('Nuremberg')
+paintCity(document.getElementById('scenarioMarket')?.dataset.city||'Nuremberg')
 
 const el = id => document.getElementById(id)
 const csrf = document.querySelector('meta[name=csrf]').content
@@ -13,6 +14,36 @@ const focus = {
   'Managing Director': 'Is the remaining gap important enough to justify a tasting?'
 }
 const consentFields = ['microphone', 'recording', 'hosted']
+const attendance=el('attendedInfo')
+const canvas=el('wave')
+function level(samples){
+  if(!canvas)return
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,250,42)
+  ctx.fillStyle='#387659'
+  for(let i=0;i<35;i++){
+    const start=Math.floor(i*(samples?.length||0)/35)
+    const v=Math.abs(samples?.[start]||0)
+    const h=3+Math.min(37,Math.round(v*180))
+    ctx.fillRect(4+i*7,21-h/2,4,h)
+  }
+}
+level()
+let permitTimer, historyMode=false, canPermit=false
+const inline=el('permit95')
+function resetPermit(){
+  if(!inline)return
+  el('prepaid95').value=''
+  el('billing95').checked=el('authorize95').checked=false
+  el('review').disabled=!canPermit
+  enabled=false
+}
+if(inline)el('fresh95').onclick=()=>{
+  if(inProgress||finishing)return
+  if(review&&!el('recap').hidden&&!confirm('Begin a fresh authorization? The existing review stays in Interactive history.'))return
+  history.replaceState(null,'','/voice?talk=1#new')
+  location.reload()
+}
 let review, client, timer, joinTimer, enabled = false, inProgress = false
 let meter, captions, captionStart, playback, scenario, origin, finishing, refused = false
 const sourceLabel = () => origin === 'synthetic' ? 'Synthetic simulation' :
@@ -61,6 +92,8 @@ function startMessage(code) {
     client:'Voice SDK initialization failed.', rtc_start:'WebRTC or gateway setup failed.',
     disconnected:'Gateway disconnected before connection.', active:'Voice connection failed during the session.'
   }
+  if (code==='create_http_402') return 'Retell declined billing. Check prepaid credit without changing the limit.'
+  if (code==='create_http_401'||code==='create_http_403') return 'Retell denied access. Check the operator account and agent.'
   if (typeof code === 'string' && /^create_http_[1-5][0-9]{2}$/.test(code)) return 'Retell call creation HTTP ' + code.slice(-3) + '.'
   if (typeof code === 'string' && /^gateway_[1-5][0-9]{2}$/.test(code)) return 'Gateway HTTP ' + code.slice(-3) + '.'
   return typeof code === 'string' && Object.hasOwn(messages, code) ? messages[code] : messages.session
@@ -71,6 +104,7 @@ function clearReview() {
   finishing = null
   refused = false
   el('recap').hidden = true
+  if(el('resolution')){el('resolution').hidden=true;el('resolution').replaceChildren()}
   for (const id of ['facts','objections','appointment','missing','action','opportunity','notes','executive']) el(id).replaceChildren()
   clearAudio()
   el('retry').hidden = el('discard').hidden = el('listen').hidden = el('timer').hidden = true
@@ -83,8 +117,10 @@ function clearReview() {
   el('decision').textContent = 'Approval applies only to this role-play.'
   el('start').disabled = true
   el('consent').hidden = true
-  consentFields.forEach(id => { el(id).checked = false })
+  el('withdrawActive').hidden=true
+  consentFields.forEach(id => { el(id).checked = false;el(id).disabled=false })
   el('review').disabled = el('auth').dataset.good !== 'true'
+  resetPermit()
 }
 function display(id, text, good = false) {
   el(id).textContent = text
@@ -111,9 +147,34 @@ async function refresh() {
   el('issues').replaceChildren()
   clearReview()
   el('refresh').disabled = true
+  if(attendance?.dataset.armed==='no'){
+    display('mode','Offline · operator approval required')
+    display('identity','Emma V2 · English (US) · Willa')
+    display('credentials','Not accessed')
+    display('metadata','Not checked')
+    display('budget','No call permit. Attended approval checks prepaid credit and reserves up to $1 for a single attempt.')
+    el('refresh').hidden=true
+    return
+  }
   try {
     const data = await (await request('')).json()
     scenario = data.scenario
+    historyMode=!!data.archive_mode
+    if(data.development&&el('profileName')){
+      display('profileName','Emma S9A.4 Development · Berlin calendar at start')
+      display('rolePrivacy','Your notes stay private. Emma receives the role, fictional employer, simulation flag and a Berlin test calendar snapshot.')
+    }
+    if(el('permitClock')&&!inline){
+      clearInterval(permitTimer)
+      const expiry=Date.now()+data.permit_seconds*1000
+      const update=()=>{
+        const seconds=Math.max(0,Math.ceil((expiry-Date.now())/1000))
+        display('permitClock',inProgress?'Attempt in use':!data.live_enabled||!enabled?'No unused permit':
+          seconds?'Start permit remaining · '+Math.floor(seconds/60)+'m '+seconds%60+'s':'Permit expired. Restart from PowerShell.')
+        if(!seconds&&!inProgress&&origin==='live'){enabled=false;el('start').disabled=true}
+      }
+      permitTimer=setInterval(update,1000)
+    }
     origin = data.origin
     display('origin', origin === 'live' ? 'Live test mode · idle' : sourceLabel())
     display('credentials', data.credentials, data.credentials === 'Stored')
@@ -152,7 +213,32 @@ async function refresh() {
       'Live testing is disabled. Your microphone is off.')
     clearReview()
     el('openSaved').hidden = !data.saved_available
-    if (data.resume && data.live_verified) {
+    if(historyMode){
+      display('mode','Private history · live start disabled')
+      display('callStatus','Choose a consented attempt in Interactive history.')
+      display('budget','Local review only. No new call or credit reservation.')
+      el('start').disabled=el('review').disabled=true
+    }
+    if(inline){
+      display('origin','Attended simulation · credit required')
+      canPermit=data.possible
+      resetPermit()
+      const funds=data.available==null?'Ledger unavailable':('$'+(data.available/100).toFixed(2)+' internal credit · '+Math.floor(data.remaining_ms/1000)+' s remaining')
+      display('allowance95',funds+' · 238 s maximum per test. '+(data.calendar?'Berlin test calendar ready. ':'Calendar unavailable. ')+(canPermit?'Stored pin found. Live verification required.':'Check holds, credentials and remaining limits.'))
+      display('auth','Awaiting live verification')
+      display('metadata','Local snapshot only')
+      display('config','Rechecked before start')
+      display('budget','Internal ceiling $6 and 26 min · prepaid balance must be checked separately.')
+      display('mode','Attended approval required')
+      display('callStatus','Review the role and billing first. Microphone off.')
+      const permission=await navigator.permissions?.query({name:'microphone'}).catch(()=>null)
+      display('deviceState',!navigator.mediaDevices?.getUserMedia?'Microphone API unavailable':'Microphone off · '+(permission?.state||'permission checked at Start'))
+    }
+    if (data.resume && data.live_verified && !(inline&&location.hash==='#new')) {
+      if(inline){
+        historyMode=true
+        canPermit=false
+      }
       review = data.resume
       origin = 'live'
       display('origin','Saved conversation · live assessment')
@@ -175,13 +261,14 @@ el('openRecording').onclick = async () => {
   finally { el('openRecording').disabled = false }
 }
 el('refresh').onclick = refresh
+if(el('setupRole'))el('setupRole').onclick=()=>el('persona').focus()
 el('persona').onchange = async () => {
   const prior = review
   const unused = !inProgress && !finishing && el('recap').hidden && el('retry').hidden
   clearReview()
   if (prior && unused) {
     el('review').disabled = true
-    try { await request('/discard',{review:prior}) }
+    try { await request('/cancel',{review:prior}) }
     catch { display('error','Could not invalidate approval. Reopen the private workspace.'); return }
     el('review').disabled = false
   }
@@ -190,14 +277,44 @@ el('review').onclick = async () => {
   el('review').disabled = el('persona').disabled = el('refresh').disabled = true
   display('error', '')
   try {
-    const response = await request('/review', {revision:el('main').dataset.revision,
+    let grant={}
+    if(inline){
+      grant={prepaid:Number(el('prepaid95').value),billing:el('billing95').checked,authorize:el('authorize95').checked}
+      if(!canPermit||!grant.billing||!grant.authorize||!Number.isInteger(grant.prepaid)||grant.prepaid<100||grant.prepaid>1000)
+        throw new Error('Confirm both checks and enter 100–1000 whole prepaid cents.')
+      display('decision','Verifying Retell draft and remaining allowance…')
+    }
+    const response = await request(inline?'/authorize':'/review', {...grant,revision:el('main').dataset.revision,
       persona:el('persona').value, scenario, approved:true})
     const data = await response.json()
     if (data.scenario !== scenario || data.variables.persona !== el('persona').value ||
         data.variables.company !== 'Lindenwerk Demo GmbH' || data.variables.simulation !== 'true') throw new Error('Review the scenario again.')
+    if(inline){
+      el('consent').hidden=true
+      consentFields.forEach(id=>el(id).checked=false)
+      el('start').disabled=true
+      resetPermit()
+      display('origin','Attended simulation · one permit')
+      origin='live'
+      enabled=data.live_enabled
+      display('decision','Verified')
+      display('auth','Verified',true)
+      display('metadata','Verified',true)
+      display('config','Development pin verified',true)
+      el('issues').replaceChildren()
+      display('mode','One attended attempt')
+      const until=Date.now()+data.permit_seconds*1000
+      clearInterval(permitTimer)
+      permitTimer=setInterval(()=>{
+        const left=Math.ceil((until-Date.now())/1000)
+        display('permitClock',inProgress?'Attempt in use':left>0?'Start within '+left+' s':'Expired · authorize again')
+        if(left<=0&&!inProgress){enabled=false;el('start').disabled=true;clearInterval(permitTimer)}
+      },1000)
+    }
     review = data.review
     el('consent').hidden = !(enabled && data.live_enabled === true)
-    display('decision', 'Scenario approved for this session. Live testing remains separate.')
+    if(attendance && !el('consent').hidden)el('microphone').focus()
+    display('decision',enabled?'Scenario approved. Review all three permissions, then start when ready.':'Scenario approved. A live permit is required.')
   } catch (error) {
     clearReview()
     display('error', error.message)
@@ -209,7 +326,7 @@ function consented() {
 }
 el('consent').onchange = () => {
   el('start').disabled = inProgress || !consented()
-  if (inProgress && !consented()) discard()
+  if (inProgress && !consented()) askWithdrawal()
 }
 
 function clearAudio() {
@@ -231,8 +348,11 @@ function stop() {
   clearTimeout(timer)
   clearTimeout(joinTimer)
   clearTimeout(captions)
+  if(el('localCue')){el('localCue').hidden=true;el('localCue').textContent=''}
   clearInterval(meter)
   meter = null
+  level()
+  if(attendance)display("deviceState","Microphone off")
   const current = client
   client = null
   try { current?.mute() } catch {}
@@ -273,8 +393,8 @@ function renderReview(result) {
   for (const id of ['facts','objections','appointment']) el(id).replaceChildren()
   display('source',sourceLabel() + ' · Human review required')
   display('executive',result.persona + ' · ' + c.summary)
-  add('facts','Employees ' + (e.employees ?? 'unknown') + ref(e.employee_turn))
-  add('facts','On site ' + (e.attendance ?? 'unknown') + ref(e.attendance_turn))
+  add('facts','Employees ' + (e.facts?.employees?.approx?'≈ ':'') + (e.employees ?? 'unknown') + ref(e.employee_turn))
+  add('facts','On site ' + (e.facts?.attendance?.approx?'≈ ':'') + (e.attendance ?? 'unknown') + ref(e.attendance_turn))
   if (e.location) add('facts',e.location + ref(e.location_turn))
   add('facts',e.participation ? e.participation + ' meal participants' + ref(e.participation_turn) : 'Meal participation unknown')
   if (e.canteen) add('facts','Existing canteen' + ref(e.canteen))
@@ -283,10 +403,10 @@ function renderReview(result) {
   if (e.later) add('facts','Late shifts' + ref(e.later) + (e.infrequent ? ' · infrequent' + ref(e.infrequent) : ''))
   if (e.restaurants) add('facts','Shift meals from restaurants' + ref(e.restaurants))
   if (e.cook) add('facts','Employees prepare food' + ref(e.cook))
-  if (e.home) add('facts','Lunch brought from home' + ref(e.home))
+  if (e.home) add('facts','Food brought from home' + ref(e.home))
   if (!e.canteen && !e.possible_canteen && !e.home && !e.restaurants && !e.facts?.provider && !e.facts?.arrangement) add('facts','Meal arrangements unknown')
   for (const [k,v] of Object.entries(e.facts||{})) {
-    if (!['employees','attendance'].includes(k)) add('facts',k.replace('_',' ')+' · '+(v.value===true?'reported':v.value)+ref(v.turns.at(-1)))
+    if (!['employees','attendance'].includes(k)) add('facts',k.replace('_',' ')+' · '+(v.approx?'≈ ':'')+(v.value===true?'reported':v.value)+ref(v.turns.at(-1)))
   }
   if (e.gap) add('facts','Uncovered meal hours' + ref(e.gap))
   if (e.interest) add('facts','Interest expressed' + ref(e.interest) + (e.uncertain_interest ? ' · verify tasting wording' : ''))
@@ -311,7 +431,10 @@ function renderReview(result) {
   }
   if (!el('objections').childElementCount) add('objections','No objection identified')
   add('appointment',e.tasting ? 'Tasting' + ref(e.tasting) : e.demo ? 'Demo' + ref(e.demo) : 'No type proposed')
-  if (e.date) add('appointment',e.date + (e.year ? '' : ' · year not stated') + ref(e.date_turn))
+  if (e.date) {
+    const year=e.year?(String(e.date).includes(String(e.year))?'':' · '+e.year):' · year not stated'
+    add('appointment',e.date+ref(e.date_turn)+year)
+  }
   if (e.clock) add('appointment',e.clock + (e.berlin_turn ? ' Berlin time' : ' · timezone unknown') + ref(e.time_turn))
   add('appointment',(e.accepted ? 'Assent heard' + ref(e.accepted) : 'No clear assent') + ' · Original conversation only')
   display('opportunity',c.opportunity)
@@ -330,9 +453,14 @@ async function liveText(ticket) {
     const packet = await (await request('/captions',{review:ticket}, AbortSignal.timeout(3500))).json()
     if (!inProgress || ticket !== review) return
     if (packet.turns.length) renderTurns(packet.turns)
+    if(el('localCue')){
+      el('localCue').hidden=!packet.cue
+      el('localCue').textContent=packet.cue?'Local suggestion · provisional · '+packet.cue:''
+    }
     if (el('signals')) window.dispatchEvent(new CustomEvent('booking-captions',{detail:packet.turns}))
     const userTurns = packet.turns.filter(t => t.role === 'user')
-    if (packet.status === 'withdraw' || userTurns.some(t => /\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don['’]t record|delete (?:this |the |my )?recording|i (?:do not|don['’]t) consent|no more recording)\b/i.test(t.content))) return discard()
+    if (packet.status === 'withdraw') return discard('spoken')
+    if (userTurns.some(t => /\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don['’]t record|delete (?:this |the |my )?recording|i (?:do not|don['’]t) consent|no more recording)\b/i.test(t.content))) return askWithdrawal()
     if (packet.status === 'refuse' || userTurns.some(t => /^\s*stop[.! ]*$|\b(?:no[ ,]+(?:thanks|thank you)|please stop|not interested|end (?:this |the )?call|stop calling|goodbye|leave me alone|i decline)\b/i.test(t.content))) {
       refused = true
       return finish()
@@ -359,6 +487,7 @@ async function finish() {
 
 async function collect(ticket) {
   stop()
+  display('callStatus',historyMode?'Opening saved transcript…':'Conversation ended. Retrieving your transcript…')
   el('retry').hidden = true
   display('error','')
   for (const delay of [0,1500,3000,5000]) {
@@ -367,7 +496,7 @@ async function collect(ticket) {
     try {
       const result = await (await request('/finish', {review:ticket,refused})).json()
       if (ticket !== review) return
-      if (result.withdrawn) return discard()
+      if (result.withdrawn) return discard('spoken')
       if (result.unjoined) {
         display('capture','Not started')
         display('callStatus','Retell confirmed no join. Zero charge. Reservation settled.')
@@ -376,41 +505,72 @@ async function collect(ticket) {
       if (result.origin !== origin) throw new Error('Unexpected session origin.')
       renderTurns(result.transcript)
       renderReview(result)
+      if(el('resolution')){
+        const box=el('resolution'),d=result.preference,g=result.guidance
+        box.replaceChildren()
+        box.hidden=!d&&!g
+        const line=(tag,text)=>{const a=document.createElement(tag);a.textContent=text;box.append(a)}
+        if(d){
+          line('h3',d.status==='Declined'?'Declined · no follow-up':'Buyer preference · separate from booking approval')
+          line('p',[d.kind,d.weekday,d.date,d.time,d.timezone].filter(Boolean).join(' · '))
+          line('p',[d.status,...d.issues].join(' · '))
+          if(d.alternatives.length)line('p','Alternatives at check only · '+d.alternatives.join(' or '))
+          line('small',[...Object.entries(d.turns).map(([k,v])=>k+' T'+v),...(d.changes||[])].join(' · '))
+        }
+        if(g&&d?.status!=='Withdrawn preference'){
+          line('p',g.action)
+          for(const [name,refs] of Object.entries(g.repeats))line('small','Repeated topic · '+name+' · turns '+refs.join(', '))
+        }
+      }
       const both = ['user','agent'].every(role=>result.transcript.some(t=>t.role===role))
       const completed = result.duration_ms>0 && both
       const verified = result.origin==='live' && completed
       display('live',verified ? 'Verified' : origin==='synthetic' ? 'Synthetic' : 'Unverified',verified)
       display('conversation',completed ? (verified?'Completed':'Mock completed') : 'Incomplete',verified)
-      display('assessment','Human review pending')
+      display('assessment',historyMode?'See saved decision':'Human review pending')
       if (verified) el('persona').value = result.persona
+      el('withdrawActive').hidden=true
       el('discard').hidden = false
       display('capture',result.recording_available ? 'Ready to load' : 'Pending')
-      display('outcome',(origin === 'synthetic' ? 'Mock cost $' : 'Reported cost $') + (result.cost_cents/100).toFixed(4) + ' · ' +
+      display('outcome',(origin === 'synthetic' ? 'Mock cost $' : 'Reported cost $') + Number((result.cost_cents/100).toFixed(10)).toString() + ' · ' +
         Math.ceil(result.duration_ms/1000) + ' seconds. ' + result.review_flags.join(' '))
       const e = result.evidence
       display('evidence', ['Review against the transcript', 'Employees ' + (e.employees ?? 'unknown'),
         'On site ' + (e.attendance ?? 'unknown'), e.canteen && 'Canteen · turn ' + e.canteen,
         e.price && 'Price · turn ' + e.price, e.refused && 'Refusal · turn ' + e.refused,
         e.tasting && 'Tasting mentioned', e.demo && 'Demo mentioned'].filter(Boolean).join(' · '))
-      display('callStatus','Simulation ended. Human review required. No booking was made.')
-      if (el('s7')) window.dispatchEvent(new CustomEvent('booking-review',{detail:ticket}))
+      display('callStatus',historyMode?'Saved conversation opened. Check the CRM decision and transcript.':
+        verified?'Conversation saved. Awaiting human review. Check appointment evidence below.':
+        completed?'Mock completed. No booking.':'Incomplete transcript. Check results again.')
+      if (el('s7')&&verified) window.dispatchEvent(new CustomEvent('booking-review',{detail:ticket}))
       if (result.recording_available) {
         el('listen').hidden = false
         if (!playback) await loadAudio()
       } else display('mediaStatus','No recording available yet. Check results again.')
-      if (result.recording_available && result.transcript.length) return
+      if (historyMode || result.recording_available && result.transcript.length) return
     } catch (error) {
       if (ticket !== review) return
       if (delay === 5000) display('error', error.message)
     }
   }
   if (review === ticket) {
-    display('callStatus','Results incomplete. Check this session again without starting another call.')
+    display('callStatus','Results incomplete. Check again here or use -History to check the original receipt. Do not start another call.')
     el('retry').hidden = false
   }
 }
 
-async function discard() {
+async function askWithdrawal(){
+  const ticket=review, active=inProgress
+  if(!ticket||document.querySelector('.voiceWithdrawal'))return
+  // Stop capture first. Neither dismissing the dialog nor End issues a withdrawal.
+  if(active)stop()
+  const confirmed=await confirmWithdrawal(active)
+  if(ticket!==review)return
+  if(confirmed)return discard('withdraw-and-delete')
+  if(active)return finish()
+}
+
+async function discard(confirmation) {
   const ticket = review
   if (!ticket) return
   stop()
@@ -419,7 +579,7 @@ async function discard() {
   display('callStatus','Capture stopped. Retell retains its copy according to the agent settings.')
   display('capture','Stopped')
   try {
-    await request('/discard',{review:ticket})
+    await request('/discard',{review:ticket,confirmation})
     window.dispatchEvent(new Event('booking-removed'))
     display('outcome','Local copy deleted. Delete any downloads separately.')
   } catch { display('error','Could not verify local deletion. Check the private archive.') }
@@ -429,6 +589,8 @@ el('start').onclick = async () => {
   if (inProgress || !consented()) return
   const ticket = review
   inProgress = true
+  consentFields.forEach(id=>{el(id).disabled=true})
+  el('withdrawActive').hidden=false
   el('start').disabled = el('persona').disabled = el('refresh').disabled = true
   el('end').disabled = false
   display('callStatus','Verifying settings before connecting…')
@@ -440,7 +602,7 @@ el('start').onclick = async () => {
     el('retry').hidden = !issued
     display('capture', connected ? 'Unconfirmed' : 'Not started')
     display('callStatus', connected ? 'Disconnected. Check this session only.' : 'No connection confirmed.')
-    display('error',startMessage(code) + (issued || !['sdk','device','policy','NotAllowedError'].includes(code)
+    display('error',startMessage(code) + (issued || !['sdk','device','policy','NotAllowedError','NotReadableError','NotFoundError'].includes(code)
       ? ' Check the existing reservation. Do not start again.' : ' No call requested.'))
   }
   try {
@@ -452,6 +614,14 @@ el('start').onclick = async () => {
       if (policy?.allowsFeature && !policy.allowsFeature('microphone')) return fail('policy')
       const permission = await navigator.permissions?.query({name:'microphone'}).catch(() => null)
       if (permission?.state === 'denied') return fail('NotAllowedError')
+      if(attendance && inProgress && ticket===review && consented()){
+        display('deviceState','Checking microphone permission before requesting a session…')
+        try{
+          const test=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
+          test.getTracks().forEach(t=>t.stop())
+          if(inProgress)display('deviceState','Microphone ready · waiting for connection')
+        }catch(e){return fail(['NotAllowedError','NotFoundError','NotReadableError'].includes(e.name)?e.name:'device')}
+      }
       if (!inProgress || ticket !== review || !consented()) return
     }
     stage = 'session'
@@ -472,6 +642,7 @@ el('start').onclick = async () => {
         auth.duration_ms <= 0 || auth.duration_ms > 240000) return fail('join')
     stage = 'client'
     client = new RetellWebClient()
+    if(canvas)client.on('audio',samples=>{if(inProgress && review===ticket)level(samples)})
     client.on('call_started', () => {
       if (!inProgress || ticket !== review) return
       if (meter) return
@@ -482,6 +653,7 @@ el('start').onclick = async () => {
       display('connection',origin === 'synthetic' ? 'Mock connected' : 'Joining audio')
       display('callStatus',origin === 'synthetic' ? 'Mock session · no audio or microphone.' : 'Gateway accepted. Waiting for remote audio. End stops capture.')
       display('mic',origin === 'synthetic' ? 'Simulated' : 'On')
+      if(attendance)display('deviceState',origin==='synthetic'?'Mock · microphone off':'Microphone on · End stops capture')
       display('capture','Requested')
       el('mute').disabled = el('timer').hidden = false
       const start = captionStart = performance.now()
@@ -513,7 +685,7 @@ el('start').onclick = async () => {
     }, ttl)
     timer = setTimeout(() => meter ? finish() : fail('disconnected'), auth.duration_ms)
     await client.startCall({callId:auth.call_id, accessToken:auth.access_token,
-      iceServers:auth.ice_servers, transport:auth.transport})
+      iceServers:auth.ice_servers, transport:auth.transport,emitRawAudioSamples:Boolean(canvas)})
   } catch (error) {
     fail(error instanceof StartError ? error.code : stage === 'rtc_start' && error instanceof DOMException ? error.name : stage)
   }
@@ -523,6 +695,7 @@ el('mute').onclick = () => {
   const mute = el('mute').textContent === 'Mute'
   if (mute) client.mute()
   else client.unmute()
+  if(attendance&&origin==='live')display('deviceState',mute?'Microphone muted':'Microphone on')
   display('mute', mute ? 'Unmute' : 'Mute')
   display('mic', mute ? 'Muted' : origin === 'synthetic' ? 'Simulated' : 'On')
 }
@@ -577,7 +750,7 @@ el('audio').onerror = () => {
 }
 el('end').onclick = el('retry').onclick = finish
 el('listen').onclick = loadAudio
-el('discard').onclick = discard
+el('discard').onclick = el('withdrawActive').onclick = askWithdrawal
 el('download').onclick = () => {
   if (!playback) return
   const link = document.createElement('a')
@@ -586,5 +759,8 @@ el('download').onclick = () => {
   link.click()
   display('mediaStatus','Download requested. Check your private downloads folder for the WAV file.')
 }
+if(attendance)window.addEventListener('beforeunload',event=>{
+  if(inProgress||finishing){event.preventDefault();event.returnValue=true}
+})
 window.addEventListener('pagehide', () => { stop(); clearReview() })
 refresh()

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src file:; img-src file:">
+<title>Growth OS · Private demonstration</title>
+<style>
+@font-face{font-family:Manrope;src:url(../app/static/assets/manrope.woff2)}
+*{box-sizing:border-box}body{margin:0;color:#163d32;background:#f8f7f1;font:16px Manrope,Segoe UI,sans-serif}
+main{width:min(1020px,93%);margin:clamp(20px,5vh,60px) auto}
+header,section,nav,footer{display:flex;align-items:center;gap:14px}header{font-weight:800}
+header img{background:#163d32;padding:6px;border-radius:12px}header small{margin-left:auto;background:#ffe8d9;color:#963618;border-radius:6px;padding:7px 12px}
+h1{font-size:clamp(2rem,4vw,3rem);margin:30px 0 8px;letter-spacing:-.03em}
+p,footer{color:#53675d;margin:4px 0 24px}section{border-top:1px solid #cfdad0;padding:20px 0}
+h2{font-size:1.13rem;margin:0 auto 0 0}h2 span{font-size:.84rem;font-weight:500;display:block;margin-top:5px;color:#52675a}
+strong{font-variant-numeric:tabular-nums;background:#e7f0dc;border-radius:50%;padding:11px 13px;width:46px;text-align:center}
+button{color:#163d32;background:white;border:1px solid #95ab9f;font:700 .88rem Manrope,Segoe UI,sans-serif;border-radius:9px;padding:13px 15px;cursor:pointer}
+button:first-child,button:hover{background:#163d32;color:white}button:focus-visible{outline:3px solid #bb4b2d;outline-offset:3px}
+footer{padding-top:17px;border-top:1px solid #cfdad0;font-size:.86rem}nav{gap:9px;flex-wrap:wrap}
+@media(max-width:850px){section{flex-wrap:wrap}nav{width:100%}header{flex-wrap:wrap}}
+</style>
+<main><header><img src="../app/static/assets/mark.svg" width="50" alt="">Bella&amp;Bona · Growth OS<small>Private assessment</small></header>
+<h1>Nuremberg launch rehearsal</h1>
+<p>Use Alt + 0 to return here from any console. Keep the saved research and gallery private.</p>
+<section><strong>01</strong><h2>Start with the market<span>Saved research · discovery disabled</span></h2>
+<nav><button data-page="1">Overview</button><button data-page="10">AI lab</button><button data-page="2">Lead Intelligence</button><button data-page="3">Held drafts</button></nav></section>
+<section><strong>02</strong><h2>Rehearse a conversation<span>Fictional practice · no sending or calls</span></h2>
+<nav><button data-page="4">Outreach Studio</button><button data-page="5">Voice Studio</button><button data-page="6">Appointments</button></nav></section>
+<section><strong>03</strong><h2>Produce the campaign<span>Local rendering · private concepts</span></h2>
+<nav><button data-page="7">Creative Studio</button><button data-page="11">Saved gallery ↗</button></nav></section>
+<section><strong>04</strong><h2>Follow an enquiry<span>Local planner · fictional details only</span></h2>
+<nav><button data-page="8">Lunch Planner</button><button data-page="9">Enquiries & tasks</button></nav></section>
+<footer>Sessions last one hour. Close this window to end the rehearsal. Shared database services stay running.</footer>
+<p id="error" role="alert"></p></main>
+<script>for(const b of document.querySelectorAll('button'))b.onclick=async()=>{try{await window.openDemo(Number(b.dataset.page))}catch{document.getElementById('error').textContent='Could not open this view. Check the launcher and try again.'}}</script></html>

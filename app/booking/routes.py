@@ -117,7 +117,7 @@ class Booking:
 
     @staticmethod
     def version(item):
-        if not item.outcome or not item.result or item.withdrawn or not item.report or not item.archive:
+        if not item.outcome or not item.result or item.withdrawn or not (item.report or getattr(item,'resumed',False)) or not item.archive:
             raise Problem(409,"closed","Open the original completed assessment.")
         item.archive.require_consent()
         return digest([item.outcome.model_dump(),[t.model_dump() for t in item.result.turns]])
@@ -144,7 +144,9 @@ class Booking:
                 if not any(s["free"] and s["slot"] == body.slot for s in store.slots(scope)):
                     raise Problem(409,"slot","Choose an available slot for the role-play.")
                 slot = datetime.fromisoformat(body.slot)
-            data = derive(fixture(body.example,slot),body.persona)
+            market=getattr(request.state,"market",None)
+            data = derive(fixture(body.example,slot,market["city"] if market else "Nuremberg"),body.persona)
+            if market:data["scenario_market"]=market
             data["_owner"] = digest(session.csrf)
             source = digest([scope,session.csrf,str(body.attempt)])
             uid = store.prepare(scope,source,data)
@@ -157,7 +159,8 @@ class Booking:
             async with studio.lock:
                 item = studio.find(session,body.review)
                 outcome = item.outcome
-                if (self.practice or not studio.hosted or studio.origin != "live" or not item.report
+                resumed=getattr(item,"resumed",False) and getattr(studio,"archive_mode",False)
+                if (self.practice or not (resumed or (studio.hosted and studio.origin=="live" and item.report))
                         or not outcome or not item.result or item.withdrawn or not item.archive
                         or item.archive.scope != dict(workspace=scope[0],campaign=scope[1],request=body.review)
                         or outcome.consent.review != body.review or outcome.origin != "live"
@@ -168,7 +171,10 @@ class Booking:
                 data["_archive"] = item.archive.scope
                 data["_version"] = self.version(item)
                 data["_owner"] = digest(session.csrf)
-                uid = await asyncio.to_thread(store.prepare,scope,digest(item.archive.scope),data)
+                if resumed and data.get("proof"):
+                    # Re-opening an unprepared recording cannot start a fresh agreement window.
+                    data["blocked"]="Archived preference only. A new readback is required."
+                uid = await asyncio.to_thread(store.prepare,scope,digest(item.archive.scope),data,resume=resumed)
                 return await asyncio.to_thread(store.get,scope,uid,owner=digest(session.csrf))
 
         @router.post("/confirm")

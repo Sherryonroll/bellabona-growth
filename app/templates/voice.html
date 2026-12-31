@@ -8,11 +8,14 @@
 <link rel="preload" href="/static/assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
 {% for style in ['base','dashboard','voice'] %}<link rel="stylesheet" href="/static/css/{{ style }}.css">{% endfor %}
 {% set scheduler = request.app.state.booking if request.state.session.booking_scope is defined else none %}
-{% if scheduler and scheduler.amendments %}{% set scheduler = none %}{% endif %}
+{% set unified = request.state.tab is defined %}
+{% set talk = unified and request.state.talk %}
+{% if talk %}<link rel="stylesheet" href="/static/css/targets.css">{% set scheduler = request.app.state.attended %}{% endif %}
+{% if scheduler and scheduler.amendments and not talk %}{% set scheduler = none %}{% endif %}
 {% set practice = scheduler and scheduler.practice %}
 {% if scheduler %}<link rel="stylesheet" href="/static/css/booking.css">
 <script type="module" src="/static/js/booking.js"></script>{% endif %}
-{% if not practice %}<script type="module" src="/static/js/voice.js"></script>{% endif %}</head>
+{% if not practice %}<link rel="stylesheet" href="/static/css/withdrawal.css"><script type="module" src="/static/js/voice.js"></script>{% endif %}</head>
 <body><a class="skip" href="#main">Skip to Voice Studio</a>
 {% set prefix="/" %}{% set voice_page=true %}{% include "rail.html" %}
 <div class="workspace"><header>
@@ -20,22 +23,41 @@
 <strong>Voice Studio</strong><span class="compact-brand">Voice Studio</span>
 <div class="conditions"><span id="origin" class="simulation">{{ icon('flask',16) }}Simulation only</span></div></header>
 <main {% if scheduler and not practice %}class="assessment7"{% endif %} id="main" tabindex="-1" data-revision="{{ campaign.revision }}">
+{% set inline = talk and request.app.state.access.emma and request.app.state.access.emma.inline %}
+{% set history_mode = talk and request.app.state.access.emma and request.app.state.access.emma.archive_mode and not inline %}
+{% if scheduler and talk %}<div class="talk-header">{% endif %}
+{% if unified %}
+<nav class="desk-mode" aria-label="Voice workspace">
+  <a href="/voice?talk=1" {% if talk %}aria-current="page"{% endif %}>Talk to Emma</a>
+  <a href="/voice" {% if not talk %}aria-current="page"{% endif %}>Scenario Simulator</a>
+  <a href="/crm?view=voice">Scripted history</a>
+  {% if request.app.state.attended %}<a href="/crm?view=voice&talk=1">Interactive history</a>{% endif %}
+</nav>
+{% endif %}
 <div class="campaign">
   <div class="scope">
     <h1>Voice Studio</h1>
+    {% if unified and request.state.market is defined %}
+    {% set market=request.state.market %}
+    <p id="scenarioMarket" data-city="{{ market.city }}" data-id="{{ market.campaign }}" data-role="{{ {'HR / People and Culture':'HR Manager','Finance / CFO':'Finance Manager','Workplace Manager':'Facilities Manager'}.get(market.persona,market.persona) }}">Fictional preparation · {{ market.city }} · {{ market.persona }}</p>
+    {% endif %}
     {% if practice %}
-    <p>Rehearse a lunch conversation and review the result.</p>
+    <p>Rehearse a qualification call with Emma and review the conversation.</p>
     <span class="private">{{ icon('shield',16) }} Synthetic rehearsal · No microphone or live call</span>
     {% else %}
-    <p>Prepare a fictional lunch qualification call with Emma.</p>
+    <p>Talk to Emma · Private browser demonstration with a fictional employer.</p>
+    {% if talk and scheduler %}<a id="latestAttempt" href="/crm?view=voice&talk=1">Find incomplete attempts</a>{% endif %}
     <span class="private">{{ icon('shield',16) }} Private workspace · <span id="mode">Live testing disabled</span></span>
     {% endif %}
   </div>
   {% include "skyline.html" %}
 </div>
+{% if scheduler and talk %}
+<p role="alert" id="error"></p><article id="resolution" hidden></article></div>
+{% endif %}
 {% if scheduler %}{% include "booking.html" %}{% endif %}
 {% if not practice %}
-<p role="alert" id="error"></p>
+{% if not (scheduler and talk) %}<p role="alert" id="error"></p>{% endif %}
 <section class="panel openSaved" id="openSaved" hidden>
   <label for="savedCode">One-use code from the private review console</label>
   <input id="savedCode" type="password" maxlength="24" autocomplete="off">
@@ -62,24 +84,44 @@
     <article><h3>Recommended review</h3><p id="action"></p><p id="question"></p></article>
   </div>
   <p id="notes"></p>
-  <button class="secondary" id="discard" hidden>Delete local copy</button>
+  <button class="withdrawLink" type="button" id="discard" hidden>Withdraw consent and delete local review…</button>
 </section>
-<div class="station">
-  <section class="panel scenario">
+<div class="station{% if history_mode %} archiveStation{% endif %}">
+  <section class="panel scenario" {% if history_mode %}hidden{% endif %}>
     <h2>{{ icon('brief') }} Role-play</h2>
     <small>Fictional employer</small>
     <h3>Lindenwerk Demo GmbH</h3>
-    <p>Fictional scenario · Verify workplace details during the call.</p>
+    {% if talk %}
+    <p>The verified agent uses this fixed company and US English. Use fictional information only.</p>
+    {% else %}<p>Fictional scenario · Verify workplace details during the call.</p>{% endif %}
     <label for="persona">Your role</label>
     <div class="picker wide"><select id="persona">
     {% for p in ['Office Manager','HR Manager','Finance Manager','Facilities Manager','Managing Director'] %}
-      <option>{{ p }}</option>
+      <option value="{{ p }}">{{ "Operations Manager · Facilities Manager" if talk and p=="Facilities Manager" else p }}</option>
     {% endfor %}
     </select>{{ icon('down',16) }}</div>
+    {% if talk %}
+    <div id="roleNotes">
+      <label>City<input id="sceneCity" maxlength="48" value="{{ market.city if market is defined else 'Nuremberg' }}"></label>
+      <label>Industry<input id="sceneIndustry" maxlength="50" value="Logistics"></label>
+      <label>Optional context<textarea rows="2" id="sceneNote" maxlength="240" placeholder="The late shift misses lunch."></textarea></label>
+      <small id="rolePrivacy">Private role card. Mention these details as you speak. Only the role, fixed employer and simulation flag go to Emma at setup.</small>
+    </div>
+    {% endif %}
     <h3>Conversation focus</h3>
     <p id="focus" aria-live="polite"></p>
-    <p>Raise both the canteen and price objections. Stop whenever you wish.</p>
-    <button class="secondary" id="review" disabled>Approve scenario</button>
+    <p>Respond freely. You can interrupt Emma or end the conversation at any time.</p>
+    {% if inline %}
+    <fieldset id="permit95">
+      <legend>Authorize one attended test</legend>
+      <p id="allowance95">Checking local limits…</p>
+      <label>Actual prepaid balance · whole US cents, rounded down
+      <input id="prepaid95" autocomplete="off" type="number" min="100" max="1000" step="1"></label>
+      <label><input id="billing95" type="checkbox"> I checked rates and analysis fees, trial credit only, no card, auto recharge, subscription, paid extras or account webhooks.</label>
+      <label><input id="authorize95" type="checkbox"> I approve this fictional role and one $1 reservation at Start. Verify Retell now.</label>
+    </fieldset>
+    {% endif %}
+    <button class="secondary" id="review" disabled>{{ 'Verify & authorize' if inline else 'Approve scenario' }}</button>
     <small id="decision" role="status">Approval applies only to this role-play.</small>
   </section>
   <section class="panel booth">
@@ -87,22 +129,47 @@
     <div class="identity">
       <span class="emblem">{{ icon('mic',37) }}</span>
       <h3>Emma</h3>
-      <p>Bella&amp;Bona AI sales assistant</p><output id="timer" hidden>00:00</output>
+      <p>Bella&amp;Bona AI Sales Assistant</p>
+      {% if talk %}<canvas width="250" height="42" id="wave" aria-label="Incoming audio level"></canvas>{% endif %}<output id="timer" hidden>00:00</output>
       <small id="identity">Retell AI · Awaiting verification</small>
     </div>
     <div class="controls">
-      <button disabled id="start">{{ icon('mic',17) }} Start simulation</button>
+      <button disabled id="start">{{ icon('mic',17) }} {{ 'Start conversation' if talk else 'Start simulation' }}</button>
       <button class="secondary" id="mute" disabled>Mute</button>
-      <button class="secondary" id="end" disabled>End</button>
+      <button class="secondary" id="end" disabled>{{ "End conversation" if talk else "End" }}</button>
     </div>
+    {% if talk %}
+    <div id="attendedInfo" data-armed="{{ 'yes' if request.app.state.access.emma else 'no' }}">
+      {% if not request.app.state.access.emma %}
+      <strong>Live access locked · microphone off</strong>
+      <p>To open incomplete or reviewed attempts, close this window and restart with <b>-History</b>.</p>
+      <p>Close this window and launch with <b>-Emma</b> for the attended console checks. Use Scenario Simulator for offline practice.</p>
+      {% else %}
+      {% if history_mode %}
+      <strong>Saved evidence only · live voice disabled</strong>
+      <a href="/crm?view=voice&talk=1">Open interactive history</a>
+      {% else %}
+      <strong id="profileName">Private assessment · one attended attempt</strong>
+      <small id="permitClock"></small>
+      <button type="button" class="secondary" id="setupRole">Review role-play</button>
+      {% if inline %}<button type="button" class="secondary" id="fresh95">New attended attempt</button>{% else %}<p>For another conversation, end this session and repeat the console checks.</p>{% endif %}
+      {% endif %}
+      {% endif %}
+      {% if not history_mode %}<p>Retell may consume prepaid credit. Both voices and the transcript are processed in the US and retained by Retell for one day. The encrypted local copy remains until deleted. No telephone call or real invitation.</p>{% endif %}
+      <small id="deviceState" role="status">Microphone off · no permission requested</small>
+    </div>
+    {% endif %}
+    {% if not history_mode %}<small id="keepNotice">End stops audio and keeps the review. Withdrawing consent removes local evidence.</small>{% endif %}
+    <button class="withdrawLink" id="withdrawActive" type="button" hidden>Withdraw consent…</button>
     <p id="callStatus" role="status">Live testing is disabled. Your microphone is off.</p>
     <div id="consent" hidden>
       <label><input type="checkbox" id="microphone"> Allow microphone access</label>
       <label><input type="checkbox" id="hosted"> Allow Retell to process my voice in the US and use WebRTC network services</label>
       <label><input type="checkbox" id="recording"> Allow both voices and the transcript to be saved for private review, on Retell for one day and locally until deleted</label>
-      <small>Use headphones and fictional details only. Uncheck any permission to stop and discard the local copy.</small>
+      <small>Use headphones and fictional details only. During the conversation use End to keep the review or Withdraw consent to remove it.</small>
     </div>
     <div class="transcript">
+      {% if talk and scheduler %}<p id="localCue" hidden></p>{% endif %}
       <h3>Transcript</h3><div id="turns"><p>No conversation recorded.</p></div>
       <p id="outcome"></p>
       <p id="evidence"></p>
@@ -110,7 +177,7 @@
 
     </div>
   </section>
-  <section class="panel provider">
+  <section class="panel provider" {% if history_mode %}hidden{% endif %}>
     <h2>{{ icon('shield') }} Retell AI</h2>
     <dl>
       {% for id, label, initial in [('credentials','Credentials','Checking'),('auth','Authentication','Unverified'),
@@ -124,7 +191,7 @@
     <button class="secondary" id="refresh">Reload local status</button>
   </section>
 </div>
-<section class="panel safety">
+<section class="panel safety" {% if history_mode %}hidden{% endif %}>
   <h2>Before a live test</h2>
   <p id="budget">Check your prepaid balance and recording permissions. Live testing requires separate approval.</p>
   <p id="detail"></p>

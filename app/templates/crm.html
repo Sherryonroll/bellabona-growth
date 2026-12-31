@@ -28,8 +28,32 @@
 <a href="/crm?view=voice" {% if simulations %}aria-current="page"{% endif %}>Voice simulations</a></div>
 {% endif %}
 {% if simulations %}
+{% if request.state.tab is defined %}
+<nav class="desk-mode" aria-label="Voice workspace">
+  <a href="/voice?talk=1">Talk to Emma</a>
+  <a href="/voice">Scenario Simulator</a>
+  <a href="/crm?view=voice" {% if not request.state.talk %}aria-current="page"{% endif %}>Scripted history</a>
+  {% if request.app.state.attended %}<a href="/crm?view=voice&talk=1" {% if request.state.talk %}aria-current="page"{% endif %}>Interactive history</a>{% endif %}
+</nav>
+{% endif %}
+{% if request.state.talk|default(false) and request.app.state.attended %}
+<link rel="stylesheet" href="/static/css/withdrawal.css">
+<section id="attemptDesk" class="panel">
+  <div class="heading"><div><h1>Interactive history</h1>
+    <p>Private browser attempts · No lead credit</p></div>
+    <button id="refreshAttempts" class="secondary">Refresh attempts</button></div>
+  <div class="attempt-filter">
+    <button id="resumeLatest" hidden>Resume latest review</button>
+    <label>Show <select id="attemptFilter">{% for value in ["All attempts","Awaiting review","Reviewed","Connecting","In progress","Completed","Interrupted","Processing","Processing failed","Verification required","Booked","Saved without booking","Declined","Expired or deleted"] %}<option>{{value}}</option>{% endfor %}</select></label>
+    <span role="status" id="attemptStatus">Checking private receipts…</span>
+  </div>
+  <div id="attemptList"></div>
+  <a href="/voice?talk=1">Return to Talk to Emma</a>
+</section>
+<script type="module" src="/static/js/attempts.js"></script>
+{% endif %}
 <section id="s7" class="s7">
-  <div class="heading"><div><h1>Voice simulations</h1>
+  <div class="heading"><div><h1>{{ "Reviewed interactive decisions" if request.state.talk|default(false) and request.app.state.attended else "Voice simulations" }}</h1>
     <p>Reviewed conversations · Excluded from acquisition totals</p></div>
     <div class="sync7"><span role="status" id="arrivals"></span>
       <button class="secondary" id="sync">Refresh</button></div></div>
@@ -50,6 +74,11 @@
 <div class="heading"><div><h1>Lunch enquiries</h1>
 <p>Assessment only · Counts reflect all matching records. No qualified leads.</p></div>
 <button type="button" class="secondary" id="refresh">Refresh</button></div>
+{% if request.state.tab is defined %}
+<label>Planner enquiries
+<select id="environment"><option value="local">Local simulation</option><option value="hosted">Hosted enquiries · read only</option></select></label>
+<p id="sourceMode" role="status">Local simulation · fictional enquiries</p>
+{% endif %}
 <dl id="counts" class="metrics" aria-label="Filtered demo enquiries"></dl>
 <details id="filters" open><summary>Filter enquiries</summary>
 <form method="post" autocomplete="off">

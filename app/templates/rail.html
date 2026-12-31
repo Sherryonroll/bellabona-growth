@@ -1,4 +1,6 @@
-<aside id="rail" aria-label="Workspace">
+{% set unified = request.state.tab is defined %}
+{% if unified %}<link rel="stylesheet" href="/static/css/product.css">{% endif %}
+<aside id="rail" aria-label="Workspace" {% if unified %}data-tab="{{ request.state.tab }}" data-seconds="{{ request.state.seconds }}" data-area="{{ request.state.area }}"{% endif %}>
   <div class="brand"><img src="/static/assets/mark.svg" alt="" width="42" height="42">
     <div translate="no">Bella&amp;Bona<span>Growth OS</span></div>
     <button class="plain mobile" id="closeNav" aria-label="Close navigation">{{ icon('close') }}</button>
@@ -10,13 +12,17 @@
     <a href="/outreach" {% if outreach_page %}aria-current="page"{% endif %} title="Outreach Studio" aria-label="Outreach Studio">{{ icon('send') }}<span>Outreach Studio</span></a>
     <a href="/voice" {% if voice_page %}aria-current="page"{% endif %} title="Voice Studio" aria-label="Voice Studio">{{ icon('mic') }}<span>Voice Studio</span></a>
     <a href="/creative" {% if creative_page %}aria-current="page"{% endif %} title="Creative Studio" aria-label="Creative Studio">{{ icon('image') }}<span>Creative Studio</span></a>
-    <a href="/crm" {% if prefix and not research_page and not outreach_page and not voice_page and not creative_page %}aria-current="page"{% endif %} title="CRM &amp; Enquiries" aria-label="CRM &amp; Enquiries">{{ icon('leads') }}<span>CRM &amp; Enquiries</span></a>
+    <a href="/crm" {% if prefix and not research_page and not outreach_page and not voice_page and not creative_page and not planner_page %}aria-current="page"{% endif %} title="CRM &amp; Enquiries" aria-label="CRM &amp; Enquiries">{{ icon('leads') }}<span>CRM &amp; Enquiries</span></a>
+    {% if unified %}
+    <a href="/planner/" {% if planner_page %}aria-current="page"{% endif %} title="Lunch Planner" aria-label="Lunch Planner">{{ icon('lunch') }}<span>Lunch Planner</span></a>
+    {% else %}
     <details class="roadmap">
     <summary class="group">Upcoming</summary>
     {% for symbol, label in [('lunch','Lunch Planner'),('chart','Analytics'),('settings','Settings')] %}
     <div class="upcoming" title="{{ label }} · Upcoming">{{ icon(symbol) }}<span>{{ label }}</span></div>
     {% endfor %}
     </details>
+    {% endif %}
   </nav>
   <a class="environment" href="{{ prefix }}#health" aria-label="Local environment health" title="Local environment health">
     {{ icon('desktop') }}<span>Local environment<small id="local">{{ 'Local console' if prefix else 'Checking…' }}</small></span>

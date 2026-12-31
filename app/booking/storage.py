@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import psycopg
 from psycopg.rows import dict_row
 
-from ..core import ROOT, Problem
+from ..core import Problem
 from ..voice.archive import Archive
 from ..voice.vault import dpapi, VoiceError
 from .calendar import BERLIN
@@ -48,20 +48,23 @@ def check_available(db, calendar, slot):
 
 
 class Store:
-    def __init__(self, calendar, stage=False):
+    def __init__(self, calendar, stage=False, *, read_only=False):
+        self.read_only = read_only
         self.calendar = calendar
         self.name = "bb_s7_stage" if stage else "bb_s7"
 
     @contextmanager
     def connect(self, scope):
         try:
-            path = ROOT.parent / "private" / self.name / "operator.dpapi"
+            from ..demo_paths import resource
+            path = resource(self.name) / "operator.dpapi"
             if path.is_symlink() or path.parent.is_symlink():
                 raise OSError()
             with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=54322, dbname=self.name,
                     user=self.name+"_operator", password=dpapi(path.read_bytes()).decode("ascii"),
                     connect_timeout=3, row_factory=dict_row,
-                    options="-c search_path=pg_catalog,booking -c statement_timeout=4000 -c lock_timeout=2500") as db:
+                    options="-c search_path=pg_catalog,booking -c statement_timeout=4000 -c lock_timeout=2500"
+                            + (" -c default_transaction_read_only=on" if self.read_only else "")) as db:
                 db.execute("select set_config('app.workspace',%s,true), set_config('app.run',%s,true)",
                            tuple(str(UUID(v)) for v in scope))
                 yield db
@@ -84,12 +87,28 @@ class Store:
         db.execute("insert into activity(workspace,campaign,id,event) values (%s,%s,%s,%s)",
                    (*scope,uid,title))
 
-    def prepare(self, scope, source, data):
+    def attempts(self, scope):
+        with self.connect(scope) as db:
+            return {r.pop("source"):r for r in db.execute("""
+                select c.source,c.id,c.payload is null as removed,o.status,a.booking is not null as booked
+                from cases c left join outcomes o using(id) left join appointments a using(id)
+                where c.workspace=%s and c.campaign=%s""",scope)}
+
+    def prepare(self, scope, source, data, *, resume=False):
         with self.connect(scope) as db:
             db.execute("select pg_advisory_xact_lock(hashtextextended(%s,0))",(source,))
             old = db.execute("select id from cases where source=%s",(source,)).fetchone()
             if old:
-                _, previous = self.case(db,old["id"])
+                _, previous = self.case(db,old["id"],True)
+                if (resume and data.get("_archive") and previous.get("_archive")==data["_archive"]
+                        and data.get("_version") and data["_version"]==previous.get("_version")
+                        and previous["origin"]=="live" and previous["_owner"]!=data["_owner"]):
+                    if db.execute("select 1 from receipts where id=%s",(old["id"],)).fetchone():
+                        return old["id"]
+                    # Never refresh the original booking window or clear its evidence holds.
+                    previous["_owner"]=data["_owner"]
+                    db.execute("update cases set payload=%s, revision=%s where id=%s",
+                               (protect(previous),uuid4(),old["id"]))
                 if any(previous.get(k)!=data.get(k) for k in ("_version","turns","persona","_owner")):
                     raise Problem(409,"source","Conversation changed. Check the original evidence.")
                 return old["id"]
@@ -205,7 +224,7 @@ class Store:
 
     def get(self, scope, uid, key=None, owner=None):
         with self.connect(scope) as db:
-            row, data = self.case(db,uid,True)
+            row, data = self.case(db,uid,not self.read_only)
             if key and row["request"] != key:
                 raise Problem(409,"key","Check the original request.")
             saved = db.execute("""select r.request,o.status,o.summary,o.reviewed,t.action,a.booking,a.kind,a.starts
@@ -263,6 +282,7 @@ class Store:
                     archive_for(data)
                 except (VoiceError,OSError):
                     continue
+                if data.get("scenario_market"):row["scenario_market"]=data["scenario_market"]
                 row.update(company=data["company"],persona=data["persona"],origin=data["origin"],
                            summary=reveal(row["summary"])["summary"])
                 amendment=row.pop("amendment")

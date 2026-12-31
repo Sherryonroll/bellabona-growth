@@ -15,13 +15,20 @@
 <div class="conditions"><span class="simulation">{{ icon('flask',16) }}Private assessment</span></div></header>
 <main id="main" tabindex="-1">
 {% if enabled %}
+{% if request.state.tab is defined %}
+<link rel="stylesheet" href="/static/css/targets.css">
+<section class="panel" id="target95" aria-label="Campaign workspace"><p>Reading local campaign…</p></section>
+<script type="module" src="/static/js/targets.js"></script>
+{% endif %}
 <div class="heading top"><div><h1>Creative Studio</h1><p id="coverage">Reading local briefs…</p></div>
 <label>Recent runs<select id="runs" aria-label="Recent runs"></select></label></div>
 <p role="alert" id="error"></p>
+{% if request.state.tab is defined %}{% include "concepts.html" %}{% endif %}
 <div class="desk">
 <form id="editor" class="panel">
 <div class="heading"><h2>{{ icon('brief',20) }}Brief</h2><button class="text" type="button" id="reset">Reset</button></div>
-<label>Source brief<select id="source"></select></label>
+<small>Editor changes affect this brief only. Batch production uses its own city, language and catalogue copy.</small>
+<label>Catalogue source<select id="source"></select></label>
 <div class="pair"><label>Buyer<select id="persona"></select></label><label>City<select id="city"></select></label></div>
 <div class="pair"><label>Format<select id="format"></select></label><label>Ad language<select id="language"><option value="auto">Auto</option><option value="en-GB">English</option><option value="de-DE">Deutsch</option></select></label></div>
 <label>Opening hook<textarea id="hook" required aria-describedby="hint" rows="2"></textarea></label>
@@ -50,7 +57,7 @@
 </div>
 <section class="panel production" aria-label="Campaign production">
 <div class="heading"><h2>Campaign production</h2><strong id="estimate"></strong></div>
-<p>Use the imported source copy for each placement, independently of editor changes.</p>
+<p>NUE identifies the source brief. Output IDs use the batch city. The batch ignores individual editor changes.</p>
 <div class="batchline"><label>Batch language<select id="batchLang"><option value="de-DE">Deutsch</option><option value="en-GB">English</option></select></label>
 <label>Batch city<select id="batchCity"></select></label><label class="food"><input id="batchFood" type="checkbox"> Food only</label>
 <button type="button" id="campaign">Render full campaign (30)</button></div>
@@ -58,6 +65,7 @@
 </section>
 <details class="panel"><summary>How to test a hook</summary><p>Keep the audience, placement, spend, CTA and footage fixed. Change only the opening line. Compare qualified companies per visit and cost per distinct qualified company after a pre-set evidence threshold. Count verified fit, a named buyer and genuine interest together. Keep the winning version as control and change one scene in a new revision. Weak evidence stays inconclusive. No campaign has run. Simulations contribute zero.</p></details>
 {% else %}
-<section class="panel"><h1>Creative Studio</h1><p>Use the private Creative Studio launcher to open the private campaign gallery.</p><p>Start <code>python -m app.creative</code> and open <code>private/bb_s8/open.html</code>.</p></section>
+{% if request.state.tab is defined %}<section class="panel"><h1>Creative Studio unavailable</h1><p>Verify the installed FFmpeg and ffprobe pair before rendering. Other modules are available.</p></section>{% else %}
+<section class="panel"><h1>Creative Studio</h1><p>Use the private Creative Studio launcher to open the private campaign gallery.</p><p>Start <code>python -m app.creative</code> and open <code>private/bb_s8/open.html</code>.</p></section>{% endif %}
 {% endif %}
 </main></div></body></html>

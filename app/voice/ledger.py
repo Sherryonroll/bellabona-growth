@@ -5,7 +5,7 @@ from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from ..core import ROOT
+from ..demo_paths import resource
 from .vault import dpapi, VoiceError
 
 CEILING = 600
@@ -25,7 +25,7 @@ class Ledger:
     @contextmanager
     def transaction(self):
         try:
-            path = ROOT.parent / "private" / self.name / "operator.dpapi"
+            path = resource(self.name) / "operator.dpapi"
             with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=54322,
                     dbname=self.name, user=self.name+"_operator", password=dpapi(path.read_bytes()).decode("ascii"),
                     connect_timeout=3, row_factory=dict_row,
@@ -64,6 +64,14 @@ class Ledger:
             db.execute("insert into sessions(workspace,campaign,request,context) values(%s,%s,%s,%s)",
                        (self.ws, self.run, UUID(key), Jsonb({**context,"reserved_ms":duration_ms,"reserved_cents":RESERVE_CENTS})))
             db.execute("update budget set pending=%s,reserved=%s,reserved_ms=%s", (UUID(key), RESERVE_CENTS, duration_ms))
+
+    def attempts(self, key=None):
+        # Both dimensions are also enforced by PostgreSQL row-level security.
+        with self.transaction() as db:
+            return db.execute("""select request,call_id,created,context,cents,duration_ms
+                from sessions where workspace=%s and campaign=%s
+                and (%s::uuid is null or request=%s::uuid) order by created desc""",
+                (self.ws,self.run,key,key)).fetchall()
 
     def get(self, key):
         with self.transaction() as db:

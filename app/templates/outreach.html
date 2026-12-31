@@ -15,11 +15,23 @@
 <strong>Outreach Studio</strong><span class="compact-brand">Bella&amp;Bona</span>
 <div class="conditions"><span class="simulation">{{ icon('flask',16) }}Private · drafts only</span></div></header>
 <main id="main" tabindex="-1" data-city="{{ campaign.city }}" data-revision="{{ campaign.revision }}">
+{% if request.state.tab is defined %}
+<nav class="desk-mode" aria-label="Draft workspace">
+  <a href="/outreach" {% if request.state.area == 'review' %}aria-current="page"{% endif %}>Saved portfolio</a>
+  <a href="/outreach?practice=1" {% if request.state.area == 'drafts' %}aria-current="page"{% endif %}>Practice drafts</a>
+  <span>{{ 'Fictional companies · practise generation, editing and approval without contacting anyone.' if request.state.area == 'drafts' else 'Read only · research holds preserved' }}</span>
+</nav>
+{% endif %}
+{% if request.state.tab is defined and request.state.area == 'review'%}
+<link rel="stylesheet" href="/static/css/targets.css">
+<section class="panel" id="target95" aria-label="Campaign workspace"><p>Reading local campaign…</p></section>
+<script type="module" src="/static/js/targets.js"></script>
+{% endif %}
 <div class="banner">
   <div><h1>{{ campaign.city }}<small>Outreach Studio</small></h1>
     <div class="tools">
       <label class="picker">{{ icon('brief',16) }}<select id="buyer" aria-label="Target persona">
-      {% for p in personas %}<option {{ 'selected' if campaign.persona==p }}>{{ p }}</option>{% endfor %}
+      {% for p in personas %}<option value="{{ p }}" {{ 'selected' if campaign.persona==p }}>{{ "Operations / Workplace Manager" if p == "Workplace Manager" and request.state.area|default("") == "drafts" else p }}</option>{% endfor %}
       </select>{{ icon('down',16) }}</label>
       <button id="load" class="secondary">Import shortlist</button>
       <button id="export" disabled>Private export</button>
@@ -49,6 +61,7 @@
         <label class="picker wide"><select id="method" aria-label="Generation method">
           <option value="offline">Reviewed offline templates</option><option value="ai">Local AI assisted</option><option value="saved">Saved replay</option>
         </select>{{ icon('down',16) }}</label>
+        <small id="methodNote"></small>
         <button id="generate" class="secondary">Generate sequence</button>
       </div>
       <div id="draft" hidden>
@@ -62,7 +75,7 @@
         <div id="views" class="tools" role="group" aria-label="Workspace view">
           <button id="compose">Compose</button><button id="preview">Preview</button><button id="evidence">Evidence</button>
         </div>
-        <div id="stepMethod"></div>
+        <div id="stepMethod"></div><p id="operation" role="status"></p>
         <div id="reading">
           <div class="tools envelope"><strong id="recipient"></strong><small>Private draft</small></div>
           <h3 id="mailSubject"></h3>
@@ -71,7 +84,7 @@
             <button id="copy">Copy complete email</button><button class="secondary" id="copyDe">Copy DE</button>
             <button class="secondary" id="copyEn">Copy EN</button>
           </div>
-          <p role="status" id="copyResult"></p>
+          <p role="status" id="copyResult"></p><textarea id="copyManual" readonly hidden aria-label="Select and copy draft"></textarea>
         </div>
         <div id="writing" hidden>
           <div class="tools" id="languages"><button id="de">Deutsch</button><button id="en">English</button><small id="count"></small></div>

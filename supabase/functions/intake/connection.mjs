@@ -15,8 +15,8 @@ export function connection(raw, origin, mode, deployment, ca) {
       raw !== `postgresql://${u.username}:${u.password}@${u.hostname}:${u.port}/postgres`) invalid()
   const local = mode === 'compose' && origin === 'http://127.0.0.1:8787' && deployment === undefined &&
     u.hostname === 'db' && u.port === '5432' && u.username === 'bb_intake'
-  if (!local && (mode !== undefined || !/^ksfgaolfkfsrhaswmrra_.+$/.test(deployment) ||
-    origin !== 'https://bellabona-lunch-planner.pages.dev' || u.username !== 'bb_intake.ksfgaolfkfsrhaswmrra' ||
+  if (!local && (mode !== undefined || !/^exampleprojectrefabc_.+$/.test(deployment) ||
+    origin !== 'https://bellabona-lunch-planner.pages.dev' || u.username !== 'bb_intake.exampleprojectrefabc' ||
     u.hostname !== pooler || u.port !== '6543' || typeof ca !== 'string' ||
     createHash('sha256').update(ca).digest('hex') !== pemSha256)) invalid()
   return {local, options:{host:u.hostname,port:Number(u.port),database:'postgres',username:u.username,

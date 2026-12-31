@@ -133,14 +133,14 @@ def recover(store):
                    progress=0,error=case when attempt>=3 then 'Interrupted three times' end where state='running'""")
 
 
-def work(store):
+def work(store, stop=None):
     with store.connect() as lease:
         if not lease.execute("select pg_try_advisory_lock(8032) ok").fetchone()["ok"]:
             return
         lease.commit()
         lease.autocommit = True
         recover(store)
-        while True:
+        while stop is None or not stop.is_set():
             lease.execute("select 1")
             with lock("interactive") as idle:
                 job = claim(store) if idle else None

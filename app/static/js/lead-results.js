@@ -72,6 +72,7 @@ function pilotPanel(data,main){
   start.disabled=!p.ready||!!data.run||!data.permits.length
   start.textContent=data.run?'Order submitted':preset?(p.phase?'Start stage '+p.phase:'Research five employers'):'Awaiting authorization'
 }
+import {product} from './state.js'
 export function orderPanel(data){
   if(!data.engine?.portfolio)resetPortfolio()
   const grants=data.permits||[], engine=!!data.engine
@@ -139,6 +140,13 @@ export function orderPanel(data){
   }else select(false)
   picker.onchange=()=>select(true)
   pilotPanel(data,main)
+  if(product){
+    el('discover').disabled=true
+    el('discover').textContent='Saved research only'
+    for(const field of main.elements)field.disabled=!['city','persona'].includes(field.name)
+    el('order').hidden=el('controlled').hidden=true
+    el('preview').hidden=true
+  }
 }
 export function startOrder(data,error){
   const g=data?.permits?.find(p=>p.id===el('orderId').value)

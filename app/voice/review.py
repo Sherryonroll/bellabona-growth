@@ -42,7 +42,7 @@ def commercial(e: Evidence):
         ("Total employees",e.employees), ("Office attendance",e.attendance),
         ("Meal arrangements",e.canteen or e.home or e.restaurants or f.get("provider") or f.get("arrangement") or e.cook), ("Expected meal participation",f.get("expected")),
         ("Uncovered shifts",e.gap or e.restaurants),
-        ("Employer contribution",e.contribution or f.get("contribution")), ("Expressed interest",e.interest or e.accepted), ("Budget amount",f.get("budget")), ("Decision authority",f.get("authority"))) if not value]
+        ("Employer contribution",e.contribution or f.get("contribution")), ("Expressed interest",e.interest or e.accepted or e.stopped or e.refused), ("Budget amount",f.get("budget")), ("Decision authority",f.get("authority"))) if not value]
     if e.possible_canteen and not e.canteen:
         missing.append("Confirm canteen wording and hours")
     if e.date and not e.year:
@@ -51,11 +51,11 @@ def commercial(e: Evidence):
     if e.employees:
         summary.append(f"{e.employees} employees")
     if e.attendance:
-        summary.append(f"{e.attendance} on site")
+        summary.append(f"{e.attendance} on site"+(" across shifts" if f.get("shift_scope") else ""))
     if e.canteen:
         summary.append("existing canteen")
     if e.home:
-        summary.append("packed lunches")
+        summary.append("food from home" if f.get("dinner") else "packed lunches")
     if e.interest and e.tasting and not f.get("interest"):
         summary.append("tasting interest")
     if e.gap:
@@ -79,5 +79,11 @@ def commercial(e: Evidence):
     if f.get("expected"):
         question = ("Would those employees need lunch every working day or only on particular late-shift days?"
                     if e.later else "Which days would those employees need lunch?")
+    if path!="stop" and f.get("dinner") and e.later:
+        summary.append("night-shift dinner enquiry")
+        opportunity="Possible night-shift dinner gap. Delivery feasibility is unverified."
+        action="Verify requested time, service nights and feasibility before proposing a pilot."
+        question=("Which nights and serving times would work?" if f.get("expected") else
+                  "How many night-shift colleagues would normally order dinner?")
     return {"question":None if path=="stop" else question,"summary": " · ".join(summary) or "No confirmed workplace figures or meal arrangements.",
             "focus":path, "opportunity":opportunity, "action":action, "missing":missing}

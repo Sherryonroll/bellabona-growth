@@ -121,7 +121,9 @@ async def run(folder, recover=False):
             assert final["booking"] and final["id"]==saved["id"] and final["starts"]==slot
             assert (await api("amend/approve",decision)).json()["booking"]==final["booking"]
             assert original==(archive.notes.read_bytes(),archive.recording.read_bytes())
-            assert (await client.post("/api/v1/voice/discard",json=grant.json())).status_code==200
+            assert (await client.post("/api/v1/voice/discard",json=grant.json())).status_code==422
+            assert original==(archive.notes.read_bytes(),archive.recording.read_bytes())
+            assert (await client.post("/api/v1/voice/discard",json={**grant.json(),"confirmation":"withdraw-and-delete"})).status_code==200
             await api("status",lookup,404)
             await api("amend/open",lookup,404)
             print("PASS synthetic saved-grant recovery, scoped playback, explicit listening, immutable archive, retry, withdrawal")
@@ -144,7 +146,7 @@ async def run(folder, recover=False):
         await api("recording",lookup,403)
         app.state.access.sessions[key]=actor
         client.headers["X-CSRF-Token"]=actor.csrf
-        res=await client.post("/api/v1/voice/discard",json={"review":token})
+        res=await client.post("/api/v1/voice/discard",json={"review":token,"confirmation":"withdraw-and-delete"})
         assert res.status_code==200
         await api("status",lookup,404)
         await api("recording",lookup,404)

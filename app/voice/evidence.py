@@ -3,7 +3,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from .provider import Turn
-from .language import affirmative, clock_text, continuation, full_date, workforce, speech, shift_count, unsafe_count
+from .language import calendar_words, affirmative, clock_text, continuation, full_date, workforce, speech, shift_count, unsafe_count
 
 WITHDRAW = re.compile(r"\b(?:stop (?:the )?recording|withdraw (?:my )?consent|do not record|don't record|"
                       r"delete (?:this |the |my )?recording|i (?:do not|don't) consent|no more recording|"
@@ -29,13 +29,20 @@ def normalized(text):
     return " ".join(text.lower().replace("’","'").split())
 
 
+def withdrawal_requested(text):
+    # Exclude an explicit instruction to KEEP recording, preserving any later reversal.
+    text=re.sub(r"\b(?:do not|don't|never) (?:stop (?:the )?recording|delete (?:this |my |the )?recording|"
+                r"withdraw (?:my )?consent|turn off (?:the )?recording)\b", "", normalized(text))
+    return bool(WITHDRAW.search(text))
+
+
 def withdrawn(turns: list[Turn]) -> bool:
-    return any(t.role=="user" and WITHDRAW.search(normalized(t.content)) for t in turns)
+    return any(t.role=="user" and withdrawal_requested(t.content) for t in turns)
 
 
 def stop_reason(text):
     text = normalized(text)
-    if WITHDRAW.search(text):
+    if withdrawal_requested(text):
         return "withdraw"
     if REFUSE.search(text):
         return "refuse"
@@ -98,6 +105,15 @@ def appointment(e, turn, n, s):
     if turn.role=="user" and re.search(r"\b(?:cancel|not ready|no longer|don't want|do not want|can't make)\b",s):
         e.year=e.accepted=e.date=e.clock=e.date_turn=e.time_turn=e.berlin_turn=None
         return
+    if turn.role=="user" and e.date and full_date(e.date):
+        year_only=re.fullmatch(r"(?:the year is |in |year |actually,? )?(20\d\d)",calendar_words(s).strip(" .?!"))
+        if year_only:
+            y=int(year_only[1])
+            if e.year and e.year!=y:
+                e.corrections.append(f"Year changed from {e.year} to {y} (turn {n})")
+            e.date=re.sub(r"\b20\d\d\b",str(y),e.date)
+            e.year,e.accepted=y,None
+            return
     compound=full_date(turn.content)
     rest=compound[1] if compound else turn.content
     dates=([compound[0]] if compound else [])+[d for d in DATE.findall(rest) if d.lower()!="may"]
@@ -110,6 +126,9 @@ def appointment(e, turn, n, s):
     if date and normalized(date)!=normalized(e.date or ""):
         previous=(e.date or "").split(", ")[-1]
         refined=date.split(", ")[-1]
+        if e.year and previous==refined and not re.search(r"\b20\d\d\b",refined):
+            date=f"{date} {e.year}"
+            refined=date.split(", ")[-1]
         if e.date and previous!=refined and not re.fullmatch(re.escape(previous)+r" 20\d\d",refined):
             e.corrections.append(f"Date changed from {e.date} (turn {e.date_turn}) to {date} (turn {n})")
             e.clock=e.time_turn=e.berlin_turn=None

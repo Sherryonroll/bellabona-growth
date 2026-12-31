@@ -11,7 +11,7 @@ from .calendar import BERLIN, appointment_check
 Example = Literal["Tasting", "Demo", "Interested", "Declined", "Covered", "Pricing", "Incomplete", "Discovery", "Completed", "Verification"]
 
 
-def fixture(example: Example, slot):
+def fixture(example: Example, slot,city='Nuremberg'):
     """Scripted role-play, not a call. No audio, permissions or provider credentials."""
     lines = []
     def pair(user, agent):
@@ -28,7 +28,7 @@ def fixture(example: Example, slot):
         for i,t in enumerate(lines):
             t.start_sec,t.end_sec=i*5.,i*5.+4.
         return lines
-    pair("We're based in Nuremberg. We have 180 employees. Usually 90 people are on site.",
+    pair(f"We're based in {city}. We have 180 employees. Usually 90 people are on site.",
          "What do people do for lunch?")
     if example == "Completed":
         return lines
@@ -103,6 +103,8 @@ def derive(turns, persona, *, live=None):
                             "Additional lunch coverage may help. Check which days and how many people are affected.")
     if e.gap and "expected" in e.facts:
         c["opportunity"] = "Additional coverage could meet estimated demand. Verify which days need service."
+    if e.facts.get("dinner") and e.later and not stopped:
+        c["opportunity"]="Possible night-shift dinner gap. Delivery feasibility is unverified."
     if extra.get("covered") and not e.gap:
         c.update(opportunity="All shifts covered. No unmet demand identified.", question=None,
                  action="Close the review. No follow-up needed.")
@@ -126,7 +128,9 @@ def derive(turns, persona, *, live=None):
     else:
         status = "Conversation completed"
     if not stopped and status in ("Awaiting appointment confirmation","Appointment interest"):
-        c["action"] = "Review the evidence and verify the full appointment before booking."
+        c["action"] = ("Verify the preferred date, test calendar and night-shift dinner feasibility."
+                       if e.facts.get("dinner") and e.later else
+                       "Review the evidence and verify the full appointment before booking.")
     if status == "Verification required":
         c["action"] = "Resolve flagged evidence before taking another step."
     if extra.get("budget"):
@@ -187,7 +191,7 @@ def decision(data, changes, book):
              display("attendance",attendance)+" regularly on site" if attendance is not None else "Attendance unknown"]
     edits=changes.get("details",{})
     facts={**data.get("facts",{}),**edits}
-    for key in ("late_shift","frequency","current","expected","provider","arrangement","pain","satisfaction","cuisine","meal",
+    for key in ("late_shift","day_shift","shift_scope","simultaneous","dinner","frequency","current","expected","provider","arrangement","pain","satisfaction","cuisine","meal",
                 "switching","menu","price","objection","interest","contribution","employee_share","budget","authority"):
         if key in facts:
             value=facts[key]["value"]
@@ -199,7 +203,7 @@ def decision(data, changes, book):
     if data["extra"].get("covered"):
         parts.append("full coverage reported")
     if e["home"]:
-        parts.append("packed lunches")
+        parts.append("food from home" if facts.get("dinner") else "packed lunches")
     if e["price"] and "price" not in facts:
         parts.append("pricing concern")
     if book:

@@ -64,7 +64,7 @@ test('one self-signed public database root matches the reviewed DER fingerprint'
  assert(Date.parse(cert.validFrom)<=Date.now() && Date.now()<Date.parse(cert.validTo))
 })
 test('hosted intake requires project, role, verified TLS and transaction-safe settings',()=>{
- const project='ksfgaolfkfsrhaswmrra'
+ const project='exampleprojectrefabc'
  const address='postgresql://bb_intake.'+project+':fixture@aws-1-eu-west-1.pooler.supabase.com:6543/postgres'
  const origin='https://bellabona-lunch-planner.pages.dev'
  const deployed=project+'_version'

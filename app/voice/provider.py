@@ -101,6 +101,8 @@ class Result(BaseModel):
     started: int | None = None
     ended: int | None = None
     extracted: int = 0
+    end_reason: str | None = Field(default=None, pattern=r"^[a-z0-9_]{1,80}$")
+    successful: bool | None = None
     cents: float | None = Field(ge=0, allow_inf_nan=False)
     turns: list[Turn] = Field(max_length=300)
     recording: str | None = Field(repr=False, exclude=True)
@@ -137,11 +139,14 @@ class Retell:
             raise VoiceError("credentials_changed")
         self.receipt = receipt
         self.created_id = None
+        context=variables(persona)
+        if getattr(self,"calendar_snapshot",None) and self.creds.development:
+            context["berlin_calendar"]=self.calendar_snapshot
         data = await self._request("POST", "/v3/create-web-call", {
             "agent_id": self.creds.agent, "agent_version": report.version,
             "metadata": {"simulation_ref": hashlib.sha256((receipt or "").encode()).hexdigest()},
             "agent_override": {"agent": {"max_call_duration_ms": effective_ms(report)}},
-            "retell_llm_dynamic_variables": variables(persona)})
+            "retell_llm_dynamic_variables": context})
         # Save only a safe correlation ID even when the remaining join fields are rejected.
         cid = data.get("call_id")
         if (isinstance(cid, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,160}", cid)
@@ -206,6 +211,8 @@ class Retell:
         try:
             return self._redact(Result(duration_ms=data["duration_ms"],
                 started=data.get("start_timestamp"), ended=data.get("end_timestamp"),
+                end_reason=data.get("disconnection_reason"),
+                successful=(data.get("call_analysis") or {}).get("call_successful"),
                 extracted=len((data.get("call_analysis") or {}).get("custom_analysis_data") or {}),
                 cents=(data.get("call_cost") or {}).get("combined_cost"),
                 turns=final_turns(data.get("transcript_object") or []),
@@ -288,4 +295,6 @@ class HostedRetell(Retell):
         if (self.receipt or not re.fullmatch("[a-f0-9]{32}", receipt)
                 or report != self.report):
             raise VoiceError("review_changed")
+        if self.creds.development and not getattr(self,"calendar_snapshot",None):
+            raise VoiceError("calendar_unavailable")
         return await super().create(report, persona, receipt)

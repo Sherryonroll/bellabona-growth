@@ -6,7 +6,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from ..core import ROOT, Problem
+from ..core import Problem
 from ..voice.vault import dpapi, VoiceError
 from .catalog import read_csv, prepare
 
@@ -19,7 +19,8 @@ def require(ok, message="Open the private Creative Studio launcher."):
 class Store:
     def __init__(self, stage=False):
         self.name = "bb_s8_stage" if stage else "bb_s8"
-        self.root = ROOT.parent / "private" / self.name
+        from ..demo_paths import resource
+        self.root = resource(self.name)
         self.workspace = UUID((self.root / "workspace").read_text().strip())
         self.briefs = read_csv(self.root / "briefs.csv")
 

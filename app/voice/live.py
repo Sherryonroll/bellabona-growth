@@ -20,9 +20,10 @@ from .vault import VAULT, VoiceError, unlock, dpapi
 PHRASE = "APPROVE S6 LIVE VOICE TEST"
 
 
-def prepare():
+def prepare(snapshot=None, *, development=False):
+    snapshot=snapshot or cached
     ws = operator()
-    _, report = cached()
+    _, report = snapshot()
     issues = checks(report)
     if not ws or issues:
         for message in issues:
@@ -33,7 +34,8 @@ def prepare():
         raise VoiceError("existing_hold_or_insufficient_budget")
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise VoiceError("operator_console_required")
-    print(f"Emma V2, draft v0. One fictional browser call up to {report.duration_ms/1000:g}s.")
+    label="Emma S9A.4 Development" if development else "Original Emma V2"
+    print(f"{label}, draft v0. One fictional browser call up to {report.duration_ms/1000:g}s.")
     print(f"Reserve {RESERVE_CENTS} cents. Check workspace rates, analysis fees and no paid QA or extras.")
     print("Only after separate approval. Confirm prepaid trial, no cards, no auto recharge,")
     print("no subscriptions or account webhooks, and permission for hosted audio and private recording.")
@@ -44,14 +46,22 @@ def prepare():
         raise VoiceError("unverified_balance")
     if input("Enter the separate live authorization phrase: ") != PHRASE:
         raise VoiceError("cancelled")
-    creds = unlock()
-    if cached()[1] != report or report.credential != creds.fingerprint:
+    if development:
+        from .development import profile
+        creds,pin=profile()
+        if pin.configuration!=report.configuration:
+            raise VoiceError("profile_mismatch")
+    else:
+        creds=unlock()
+    if snapshot()[1] != report or report.credential != creds.fingerprint:
         raise VoiceError("credentials_changed")
-    studio = Studio()
+    studio = Studio(snapshot=snapshot)
     studio.adapter = HostedRetell(creds, report)
     studio.remaining = min(available, int(amount), CEILING)
     studio.remaining_ms = remaining_ms
     studio.reviewed = report.configuration
+    if development:
+        studio.development_pin=pin.configuration
     studio.deadline = time.monotonic() + 900
     return studio
 
@@ -136,10 +146,16 @@ async def recover():
     call = row["call_id"] or getpass.getpass("Existing Retell web call ID (masked), or Enter to find the original receipt: ")
     if input("Type RECOVER to read this existing result only: ") != "RECOVER":
         raise VoiceError("cancelled")
-    creds = unlock()
+    if context.get("profile")=="development94":
+        from .development import profile
+        creds,report=profile()
+        if report.configuration!=context.get("configuration"):
+            raise VoiceError("profile_mismatch")
+    else:
+        creds=unlock()
+        _,report=cached()
     if creds.fingerprint != context["credential"]:
         raise VoiceError("credentials_changed")
-    _, report = cached()
     if not report or report.version != context["version"]:
         raise VoiceError("wrong_version")
     adapter = HostedRetell(creds, report)
@@ -157,13 +173,16 @@ async def recover():
             return
         archive = Archive(ws, ticket["campaign"], key)
         if ticket.get("withdrawn") or withdrawn(result.turns):
-            archive.discard()
+            archive.discard("spoken_result")
         elif input("Type KEEP only if recording consent still applies. Otherwise press Enter for cost only: ") == "KEEP":
-            archive.save({**context, "booking":"none", "qualified":False, "review_state":"requires_human_review"}, result)
+            if not archive.notes.exists() and not archive.pending.exists():
+                if context.get("profile")=="development94":
+                    archive.checkpoint_result(result,archive.refusal.exists())
+                else:
+                    archive.save({**context, "booking":"none", "qualified":False, "review_state":"requires_human_review"}, result)
             if result.recording:
                 archive.store_audio(await adapter.download(result))
-        else:
-            archive.discard()
+        # Cost-only recovery must never revoke consent or delete existing evidence.
         ledger.settle(key, call, math.ceil(result.cents), result.duration_ms)
         print("Existing call reconciled. Review the private evidence. No new call was created.")
     finally:

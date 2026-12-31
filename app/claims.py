@@ -4,10 +4,13 @@ from typing import Literal, NamedTuple
 from unicodedata import normalize
 
 from .campaign import ALIASES
+from .workplace import normalize_site, conditions
 from .core import Problem
 
 Kind = Literal["local", "global", "national", "attendance", "capacity", "projection", "benefits",
-               "hiring", "canteen", "provider", "gap", "department", "branch", "unknown", "suspicious", "other"]
+               "hiring", "canteen", "provider", "gap", "department", "branch", "unknown", "suspicious", "other",
+               "external", "absent", "satisfaction", "dissatisfaction", "retain", "switch", "subsidy",
+               "hybrid","onsite","shift","complaint","objection"]
 
 
 class Claim(NamedTuple):
@@ -30,13 +33,18 @@ NAME = re.compile(r"^(Company [A-Z][a-z]{1,29})\s+(?:currently )?(?:employs|has|
 BOUNDARY = re.compile(NAME.pattern, re.I)
 SEPARATOR = re.compile(
     r"(?<!\d)[.!?;]+|[!?;]+|\.(?!\d)|\n+|,\s+(?=offers )|"
-    r"\s+(?:and|und)\s+(?=(?:is (?:currently )?hiring|plans? to |suchen (?:derzeit\s+|aktuell\s+)?(?:ein|nach)))", re.I
+    r"\s+(?:and|und)\s+(?=(?:(?:is |are )?(?:currently )?(?:hiring|recruiting|looking for |seeking )|"
+    r"(?:has|have) no plans|(?:offers?|provides?) subsid|plans? to |suchen (?:derzeit\s+|aktuell\s+)?(?:ein|nach)))", re.I
 )
 
 
 def clauses(text: str) -> list[str]:
-    # Preserve source breaks except within a wrapped determiner phrase.
-    text = re.sub(r"\s*\n\s*(?=(?:eine[nr]?|an?)\s)", " ", normalize("NFC", text))
+    # Preserve lists of distinct assertions but join visual line wraps before splitting.
+    text = normalize("NFC", text).replace("\r\n","\n").replace("\r","\n")
+    text = re.sub(r"(?<![.!?;])\n[ \t]*(?!(?:[A-ZÄÖÜ][a-zäöü]+ (?:[A-Z]|company |office |firm |employer |company\b)|"
+                  r"(?:The|We|It|Our|Only|Another|Correction|Wir|Am|Der|Die|Das|In|Ignore|Disregard|Ignoriere)\b))", " ", text)
+    text = re.sub(r"\s*\n\s*(?=(?:eine[nr]?|an?)\s)", " ", text)
+    text = re.sub(r"[ \t]+", " ", text)
     parts = [" ".join(s.split()) for s in SEPARATOR.split(text) if s.strip()]
     if not 1 <= len(parts) <= 8:
         raise Problem(422, "evidence_limit", "Use one to eight short evidence statements.")
@@ -61,11 +69,16 @@ def _numeric(text: str) -> str:
 def identify(text: str, city: str) -> Claim:
     if SUSPICIOUS.search(text):
         return Claim("suspicious")
-    v = _numeric(text.lower())
+    v = normalize_site(_numeric(text.lower().replace("–","-").replace("‑","-")))
+    if condition:=conditions(v):
+        return Claim("canteen" if condition=="hours" else condition)
+    if match:=re.fullmatch(rf"(?:about |around |roughly |approximately )?{NUMBER} {PEOPLE} (?:are|work) (?:regularly )?on[- ]site(?: (?:each day|daily|on average|per day))?",v):
+        return Claim("onsite",int(match[1]))
     place = "(?:" + "|".join(re.escape(s.lower()) for s in (city, *ALIASES.get(city, ()))) + ")"
     site = rf"(?:(?:a|the|our) company in {place}|(?:the|our|its) {place} (?:office|site|location)|{place})"
     n, people = NUMBER, PEOPLE
     for pattern in (
+        rf"(?:ein|das|unser) (?:logistik|technologie|software|industrie|handels|transport)unternehmen in {place} beschäftigt {n} {STAFF}",
         rf"{site} (?:has|employs|currently employs) (?:an estimated |approximately )?{n} (?:on-site )?{people}(?: working on-site| on-site)?",
         rf"{FIRM} (?:currently )?(?:employs|has) {n} {people} (?:in {place}|at (?:its|our|the) {place} (?:office|site|location))",
         rf"(?:am|an (?:unserem|dem)|im) (?:standort|büro|werk) (?:in )?{place} arbeiten (?:aktuell |derzeit )?{n} {STAFF}",
@@ -118,4 +131,80 @@ def identify(text: str, city: str) -> Claim:
         return Claim("provider")
     if re.fullmatch(r"(?:the )?office management (?:department )?is responsible for (?:employee )?catering", v):
         return Claim("department")
+    return workplace(v, place, site, scoped)
+
+
+CORRECTION = re.compile(r"^(?:correction|corrected (?:figure|headcount)|update|korrektur)\s*:\s*", re.I)
+ROLE = re.compile(r"\b(office manager|hr business partner|finance manager|hr manager|workplace manager|"
+                  r"people manager|facilities manager|operations manager)(?:in)?\b", re.I)
+
+
+def workplace(text, place, site, scoped):
+    """Match complete present-tense propositions. Never harvest an isolated digit or keyword."""
+    v=CORRECTION.sub("",text)
+    # An explicit replacement for a site count supersedes only that quantity.
+    corrected=re.fullmatch(rf"(?:the |our )?{place} (?:office |site )?(?:headcount|staff count|workforce) "
+                           rf"(?:has been|was|is) (?:corrected|revised) from {NUMBER} to {NUMBER}(?: {PEOPLE})?",v)
+    if corrected:
+        return Claim("local",int(corrected[2]),True)
+    if CORRECTION.match(text):
+        v=re.sub(rf",? not {NUMBER}(?: {PEOPLE})?$","",v)
+    number=rf"(?:only |roughly |about |around |approximately |an estimated )?{NUMBER}"
+    unit=rf"(?:on[- ]site |local )?{PEOPLE}"
+    location=rf"(?:(?:our|the|its|their|the same) )?(?:{place} (?:office|branch|site|location|plant)|(?:office|site|branch) in {place})"
+    source=rf"(?:{FIRM}|(?:a|the|our) employer|management|the management team|the business|the organisation|the organization|{site})"
+    report=r"(?:(?:another |a |the )?(?:recent |latest )?(?:company )?report (?:states|reports|says|confirms) (?:that )?)?"
+    v=re.sub(r"^(?:the company|it|management|we) (?:reports?|confirms?|says?) that ","",v)
+    v=re.sub("^"+report,"",v)
+    v=re.sub(r"^(?:our |the )?(?:latest |recent )?(?:company )?report (?:states|reports|says|confirms) that ","",v)
+    scoped = bool(re.match(site+" ",v))
+    for pattern in (
+        rf"(?:{site}|{location}) (?:currently |now )?(?:employs|has|houses) {number} {unit}(?: (?:working )?on[- ]site)?",
+        rf"{location} (?:is home to|currently has) {number} {unit}",
+        rf"{source} (?:reports|confirms|says) (?:that )?{number} {unit} (?:work|are based|are employed) on[- ]site",
+        rf"{source} (?:employs?|has|have) {number} {unit} (?:in {place}|at {location})",
+        rf"{number} {unit} (?:work|are employed|are based|work on[- ]site) (?:at {location}|in {place})",
+        rf"(?:at {location}|in {place}),? {number} {unit} (?:work(?: on[- ]site)?|are based|are employed)",
+        rf"(?:at {location}|in {place}),? (?:we|the company|the firm) (?:employs?|has|have) {number} {unit}",
+        rf"(?:{location}|{place}) (?:headcount|workforce) (?:is|stands at|totals) {number}(?: {unit})?",
+        rf"(?:der |unser )?(?:standort|betrieb) (?:in )?{place} hat {number} {STAFF}",
+    ):
+        if (match:=re.fullmatch(pattern,v)) and re.search(rf"\b{place}\b",v):
+            return Claim("local",int(match[1]),True)
+    for kind,pattern in (
+        ("global",rf"{source} (?:employs?|has|have) {number} {PEOPLE} (?:worldwide|globally|across the globe)"),
+        ("global",rf"(?:globally|worldwide),? {source} (?:employs?|has|have) {number} {PEOPLE}"),
+        ("national",rf"{source} (?:employs?|has|have) {number} {PEOPLE} (?:in|across) germany"),
+        ("capacity",rf"(?:our|the) (?:new )?(?:office|site|building) (?:has space for|seats|can accommodate) {number} {PEOPLE}"),
+    ):
+        if match:=re.fullmatch(pattern,v):
+            return Claim(kind,int(match[1]),bool(scoped and kind=="global"))
+    prefix=rf"(?:{source} )?"
+    meal=r"(?:staff |employee |company |workplace |office )?(?:lunch(?:es)?|meals?|food|catering)"
+    vendor=r"(?:(?:lunch|catering|meal|food|food service) )?(?:supplier|provider|vendor|caterer|contractor)"
+    subject=rf"(?:(?:our |the )?(?:current |existing )?(?:{meal}(?: arrangements?| service| options?)?|{vendor}|canteen|service))"
+    if re.fullmatch(prefix+r"(?:is |are )?(?:now |currently |actively )?(?:hiring|recruiting(?: for)?|seeking|looking for|advertising for)"
+                    r" (?:a |an |a new |an experienced )?"+ROLE.pattern+r"(?: position| role)?", v):
+        return Claim("hiring",local=scoped)
+    for kind,pattern in (
+        ("benefits",prefix+r"(?:offers?|provides?) (?:employee|staff) benefits"),
+        ("canteen",prefix+r"(?:has|have|runs?|operates?|maintains?) (?:its own |our own |an? |the )?"
+         r"(?:(?:staff|company|in-house|employee|on-site|existing|own) )*(?:canteen|cafeteria)"
+         r"(?:,? (?:which |that )?(?:provides|serves|serving|offers) (?:affordable |subsidised |hot )?(?:meals|lunch)(?: to all (?:staff|employees))?)?"),
+        ("absent",prefix+r"(?:has no|have no|does not have a|do not have a|lacks a) (?:staff |on-site |company )?(?:canteen|cafeteria)"),
+        ("external",prefix+rf"(?:uses?|works? with|hires?|employs?|has|have) (?:an? )?(?:external|third-party|outside|contracted) {vendor}"),
+        ("external",rf"{meal} (?:is|are) (?:supplied|provided|delivered|managed) by an? (?:external|third-party) {vendor}"),
+        ("subsidy",prefix+rf"(?:(?:offers?|provides?) subsidi[sz]ed {meal}|subsidi[sz]es? {meal})"),
+        ("subsidy",prefix+r"(?:covers?|contributes?|pays?|subsidises?|subsidizes?) (?:€\s?\d{1,3}(?:[.,]\d\d)?|\d{1,3} euros?) (?:per|for each) (?:meal|lunch)"),
+        ("subsidy",prefix+r"(?:offers?|provides?|pays?) (?:a )?(?:meal|lunch|food) (?:subsidy|allowance)"),
+        ("satisfaction",prefix+rf"reports? (?:high |strong )?satisfaction with (?:its |their |our )?(?:current )?{subject}"),
+        ("dissatisfaction",prefix+rf"reports? (?:high )?dissatisfaction with (?:its |their |our )?(?:current )?{subject}"),
+        ("satisfaction",rf"(?:{source}|employees|staff|our employees|the team) (?:is|are) (?:very |highly )?(?:happy|satisfied|pleased) with {subject}"),
+        ("dissatisfaction",rf"(?:{source}|employees|staff|our employees|the team) (?:is|are) (?:very )?(?:unhappy|dissatisfied|not satisfied|not happy) with {subject}"),
+        ("retain",prefix+rf"(?:has no plans|have no plans|does not plan|do not plan|does not intend|do not intend) to (?:switch|replace|change) (?:our |its |the )?(?:current )?{vendor}s?"),
+        ("switch",prefix+rf"(?:(?:is |are )?(?:actively |currently )?(?:looking for|seeking|searching for) (?:a |an )?(?:new|alternative|replacement) {vendor}|"
+         rf"(?:plans?|intends?|wants?) to (?:switch|replace|change) (?:our |its |the )?(?:current )?{vendor}s?)"),
+    ):
+        if re.fullmatch(pattern,v):
+            return Claim(kind,local=scoped)
     return Claim("other")

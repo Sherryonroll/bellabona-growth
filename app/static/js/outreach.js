@@ -1,4 +1,9 @@
 import './rail.js'
+import {cite,excerpt,question} from './citations.js'
+import {area,product,keep,restore} from './state.js'
+const practice=area==='drafts'
+const held=product&&!practice
+const key='outreach-'+area
 import {paintCity} from './city.js'
 
 const el = id => document.getElementById(id)
@@ -20,10 +25,13 @@ const info = (id, title, description) => {
   el(id).append(make('h3', title), make('p', value || 'Unknown'))
 }
 async function request(path, method = 'GET', body) {
+  if(practice)path+=(path.includes('?')?'&':'?')+'practice=1'
   const response = await fetch(path, {method, headers:{'X-CSRF-Token':csrf, 'Content-Type':'application/json'},
     body:JSON.stringify(body), signal:AbortSignal.timeout(60000)})
   if (!response.ok) {
     const error = await response.json()
+    if(held && path===base && [403,409].includes(response.status))
+      throw new Error('No historical portfolio for this selection. Review current prospects above or open Practice drafts.')
     throw new Error(error.error?.message || 'Check the session and reload.')
   }
   return response
@@ -33,18 +41,23 @@ async function work(note, job) {
   busy = true
   const focused = document.activeElement
   text('feedback',note)
+  text('operation',note)
   text('error','')
   el('studio').inert = true
   for (const id of ['buyer','load','export']) el(id).disabled = true
   try {
-    text('feedback',await job())
+    const report=await job()
+    text('feedback',report)
+    text('operation',report)
   } catch (error) {
     text('feedback','')
+    text('operation',error.message)
     text(el('review').open?'reviewError':'error',error.name === 'TimeoutError' ? 'Interrupted. Import again before retrying.' : error.message)
   } finally {
     busy = false
     el('studio').inert = false
-    el('buyer').disabled = el('load').disabled = false
+    el('buyer').disabled = held
+    el('load').disabled = false
     el('export').disabled = !data || dirty
     el('stop').hidden = true
     if (focused?.isConnected && focused.getClientRects().length && !focused.disabled) focused.focus({preventScroll:true})
@@ -84,6 +97,7 @@ function activate(name) {
   }
 }
 function method() {
+  text('methodNote',replay()?'Saved replay · no generation.':offline()?'Reviewed DE/EN pairs · local variations.':'Qwen ranks two reviewed opening questions in both orders. Other steps use paired templates. A tie uses a labelled template.')
   const has = !!current().messages.length
   el('batch').disabled = replay() || !data.records.some(r=>!r.messages.length && !r.blockers.length)
   el('one').disabled = replay()
@@ -118,6 +132,7 @@ function previewMessage(r,m) {
   }
   text('copy',step>=3?'Copy message':m.language_mode==='both'?'Copy complete email':'Copy selected email')
   text('copyResult','')
+  el('copyManual').hidden=true
   for (const id of ['copy','copyDe','copyEn']) el(id).disabled = !!r.issues[step].length
 }
 function showStep(i) {
@@ -145,8 +160,8 @@ function showStep(i) {
   const origin = [m.origin,m.model,m.reason,m.edit_kind].filter(Boolean).join(' · ')
   text('origin',origin)
   text('stepMethod',origin)
-  text('purpose',row.messages[0].stale || row.issues[0].length ? 'Check both versions before review.' : row.messages[0].body_en.split('\n\n').at(-2))
-  text('warnings',row.issues[i].join(' · ') || 'DE and EN consistent · translation v'+m.translation_revision)
+  text('purpose',question(row.messages[0].body_en,row.strategy.persona))
+  text('warnings',(m.stale?m.stale.toUpperCase()+' translation outdated. ':'')+row.issues[i].join(' · ') || 'DE and EN consistent · translation v'+m.translation_revision)
   el('warnings').classList.toggle('bad',!!row.issues[i].length)
   previewMessage(row,m)
   editor()
@@ -160,7 +175,7 @@ function draw() {
   const eligible = rows.filter(r=>r.mode==='Reviewable draft')
   const held = rows.filter(r=>r.research_hold)
   const metrics = [[rows.length,'Companies',eligible.length+' eligible'],
-    [total(rows),'Draft messages',rows.filter(r=>r.messages.length===6).length+' sequences'],
+    [total(rows),'Draft messages',rows.filter(r=>r.messages.length===6).length+(total(rows)===6?' sequence':' sequences')],
     [eligible.filter(r=>!['Approved for simulation','Rejected','Changes requested'].includes(r.status)).reduce((n,r)=>n+(r.issues.some(a=>a.length)?0:r.messages.length),0),'Ready for review',rows.filter(r=>r.status==='Approved for simulation').length+' approved sequences'],
     [held.length,'Research holds',total(held)+' held previews']]
   el('metrics').replaceChildren(...metrics.map(([n,title,caption]) => {
@@ -188,29 +203,55 @@ function draw() {
   method()
   const r = current()
   text('company',r.company)
+  if(document.getElementById('target95')){
+    let button=el('verify95')
+    if(!button){
+      button=make('button','Review & verify evidence')
+      button.id='verify95'
+      button.className='secondary'
+      el('gate').after(button)
+    }
+    button.onclick=()=>window.dispatchEvent(new CustomEvent('verify95',{detail:r.id}))
+  }
   text('topic',r.strategy.topic+' · '+r.strategy.persona)
   text('mode',r.mode)
   el('mode').classList.toggle('held',r.mode!=='Reviewable draft')
   text('status',r.status+(r.saved_version?' · v'+r.saved_version:''))
-  text('gate',r.blockers.join(' ') || (r.research_hold ? 'Approval blocked. Check '+(r.missing.join(', ') || r.risk) : ''))
+  text('gate',r.blockers.join(' ') || (r.research_hold ? (r.messages.length===6?'All six messages are prepared. Approval is waiting for additional research. ':'')+'Check '+(r.missing.join(', ') || r.risk)+' · Confirm buyer authority and internal clearance.' : ''))
   el('draft').hidden = !r.messages.length
   el('generate').classList.toggle('secondary',!!r.messages.length)
   el('all').classList.remove('secondary')
   el('create').hidden = !!r.blockers.length
   el('intel').hidden = false
   for (const id of ['facts','refs','limits','ideas']) el(id).replaceChildren()
+  const seen=new Set()
+  function sourceDetail(label,item){
+    const key=JSON.stringify([item.url,item.observed,item.fact])
+    if(!seen.has(key)){seen.add(key);cite(el('refs'),label,item)}
+  }
   for (const key of r.context.refs) {
     const source = r.evidence.find(e=>e.id===key)
     const label=r.commercial?(source.label==='workforce'?'Workforce estimate':source.label==='buyer'?'Professional role · authority unverified':source.label==='event'?'Investigation signal':'Public evidence'):'Verified observation'
-    info('facts',label,source.fact)
-    info('refs','Opening evidence · '+source.observed,source.fact)
-    el('refs').append(make('small',source.url))
+    info('facts',label,excerpt(source.fact,'See supporting evidence for the original excerpt.'))
+    sourceDetail(label,source)
   }
   if (!r.context.refs.length) info('facts','Verified site',r.workplace)
   info('facts','Buyer focus',r.strategy.persona+' · '+r.strategy.topic)
+  if(r.recipient){
+    const functions=[
+      ['HR',/\bhr\b|human resources|personal(?:leitung|wesen|referent)|people (?:and|&) culture|talent acquisition/i],
+      ['Finance',/\bcfo\b|\bfinance\b|financial officer|finanz(?:en|leitung)|controlling/i],
+      ['Office',/office manag|büroleit|office coordin/i],
+      ['Workplace',/workplace|facilit(?:y|ies)|operations manag|betriebsleit/i],
+      ['Managing',/managing director|geschäftsführ|\bceo\b/i],
+      ['Procurement',/einkauf|procurement|purchasing/i]
+    ].filter(([,pattern])=>pattern.test(r.role))
+    const mismatch=functions.length>0&&!functions.some(([label])=>r.strategy.persona.startsWith(label))
+    info('facts',mismatch?'Different function · authority unverified':'Authority unverified',r.role+' · Confirm who decides. No alternate person assumed.')
+  }
   info('facts','Commercial hypothesis',r.strategy.hypothesis)
   info('facts','Proposed value',r.strategy.value)
-  info('facts','Opening question',r.strategy.opportunity)
+  info('facts','Opening question',question(r.strategy.opportunity,r.strategy.persona))
   el('facts').lastChild.id = 'purpose'
   info('facts','Proposed next step',r.strategy.invitation)
   info('facts','Scope and unknowns',[r.context.limit,...r.missing,...r.blockers].join(' '))
@@ -221,18 +262,23 @@ function draw() {
   info('limits','Public role · authority unconfirmed',r.recipient ? r.recipient+' · '+r.role : 'No verified professional')
   info('refs','Review date',r.as_of)
   for (const f of r.verified_facts) {
-    info('refs','Verified fact',f.text)
+    const summary=excerpt(f.text,'See original details below.')
+    info('refs','Verified fact',summary)
+    if(summary!==f.text){
+      const raw=make('details','')
+      raw.append(make('summary','Original fact'),make('p',f.text))
+      el('refs').append(raw)
+    }
     for (const key of f.evidence) {
       const e = r.evidence.find(x=>x.id===key)
-      info('refs',e.label+' · '+e.observed,e.fact)
-      el('refs').append(make('small',e.url))
+      sourceDetail(e.label,e)
     }
   }
   info('limits','Site estimate',r.estimate)
   info('limits','Basis and confidence',[r.method,r.confidence])
   info('limits','Meals · scope matters',r.meals)
   info('limits','Signal history',[r.signal,r.signal_date,r.signal_detail].filter(Boolean))
-  info('limits','Research question',r.question)
+  info('limits','Research question',question(r.question,r.strategy.persona))
   info('ideas','Hypothesis',r.hypothesis)
   info('ideas','Potential objections',r.possible_objections)
   info('ideas','Proposed value',r.value_proposition)
@@ -245,19 +291,46 @@ async function load() {
   if (data?.source !== next.source) {
     index = step = 0
     const ref = new URLSearchParams(location.hash.slice(1))
+    const prev=restore(key)
+    if(prev?.revision===revision && prev.source===next.source && !ref.has('company')){
+      const pos=next.records.findIndex(r=>r.id===prev.company)
+      if(pos>=0){
+        index=pos
+        step=prev.step
+        language=prev.language
+        view=prev.view
+        el('eligible').checked=prev.eligible
+        el('method').value=prev.method
+      }
+    }
     if(ref.get('revision')===next.engine_revision){
       const pos=next.records.findIndex(r=>r.id===ref.get('company'))
-      if(pos>=0) index=pos
+      if(pos>=0){
+        index=pos
+        requestAnimationFrame(()=>el('company').scrollIntoView({block:'center'}))
+      }
+      if(product)history.replaceState(null,'',location.pathname+location.search)
     }
   }
+  const initial=!data
   data = next
   draw()
+  if(initial&&practice){
+    const prev=restore(key)
+    if(prev?.edit && prev.company===current().id && prev.source===next.source &&
+       prev.revision===revision && prev.version===current().version && message()){
+      el('subject').value=prev.edit.subject
+      el('body').value=prev.edit.body
+      el('body').oninput()
+    }
+  }
   return data.synthetic ? 'Synthetic demonstration · no external communication.' :
     'Saved replay · verified against the private shortlist.'
 }
 function reload() {
   if (!discard()) return
   work('Verifying the private shortlist…',async () => {
+    if(data)keep(key,null)
     data = null
     el('studio').hidden = true
     dirty = false
@@ -276,15 +349,21 @@ function change(action,fields={}) {
     text('reviewError','')
     el('decision').inert = true
   }
-  work(action==='generate'?'Generating German copy…':'Saving a new version…',async () => {
+  const previous=current().messages
+  work(action==='generate'?(offline()?'Preparing template variants…':'Checking local AI and template variants…'):'Saving a new version…',async () => {
     try {
       await write(current(),action,fields)
       await load()
       if (reviewing) el('review').close()
     } finally { el('decision').inert = false }
     const result = current()
-    const fallback = result.messages.filter(m=>m.reason).length
-    return result.status+' saved. '+(fallback ? fallback+' deterministic alternatives. ' : '')+'Nothing sent.'
+    const changes=result.messages.flatMap((m,i)=>{
+      const fields=['de','en'].filter(l=>['subject_','body_'].some(f=>m[f+l]!==previous[i]?.[f+l]))
+      return fields.length?[(i+1)+' '+fields.join('/')]:[]
+    })
+    const method=result.messages[fields.step??0]
+    const note=method?[method.origin,method.reason].filter(Boolean).join(' · '):''
+    return result.status+' saved · v'+result.saved_version+'. '+(changes.length?'Changed steps '+changes.join(', ')+'. ':'Decision recorded. ')+note+'. Nothing sent.'
   })
 }
 function dialog(history) {
@@ -308,9 +387,18 @@ function dialog(history) {
       make('small',when+' Berlin · '+version.actor+' · '+(version.comment || 'No comment')))
     version.messages.forEach((m,i)=>{
       if (history && i!==step) return
-      const copy = make('p',[m.subject,m.body].filter(Boolean).join('\n\n'))
-      copy.lang = 'de'
-      section.append(make('h3',m.channel+' · '+m.step+' · '+m.origin),copy,make('p',version.issues[i].join(' ')))
+      section.append(make('h3',m.channel+' · '+m.step+' · '+m.origin))
+      for(const lang of m.body_de||m.body_en?['de','en']:['']){
+        const fields=lang?[m['subject_'+lang],m['body_'+lang]]:[m.subject,m.body]
+        const copy=make('p',fields.filter(Boolean).join('\n\n'))
+        if(!copy.textContent)continue
+        if(lang){
+          copy.lang=lang
+          section.append(make('strong',lang.toUpperCase()))
+        }
+        section.append(copy)
+      }
+      section.append(make('p',version.issues[i].join(' ')))
     })
     el('copies').append(section)
   }
@@ -322,6 +410,7 @@ el('buyer').onchange = () => {
   work('Updating persona…',async () => {
     const campaign = await (await request('/api/v1/campaign','PUT',{revision,city,persona:el('buyer').value})).json()
     revision = campaign.revision
+    window.dispatchEvent(new Event('market95'))
     el('studio').hidden = true
     const savedIndex = index
     language = 'de'
@@ -392,9 +481,25 @@ el('languageMode').onchange = () => {
 const revisionFields = () => ({step,language,translation_revision:message().translation_revision})
 el('save').onclick = () => change('edit',{...revisionFields(),subject:el('subject').value,body:el('body').value})
 el('translate').onclick = () => {
-  if (confirm('Replace the other language with a reviewed translation? Edits remain in Versions.')) {
-    change('translate',{...revisionFields(),replace_translation:true})
+  if(!practice){
+    if(confirm('Replace the other language with a reviewed translation?'))change('translate',{...revisionFields(),replace_translation:true})
+    return
   }
+  work('Preparing translation preview…',async()=>{
+    const r=current()
+    const fields=revisionFields()
+    const payload={...fields,action:'translate',company:r.id,version:r.version,revision,source:data.source,key:crypto.randomUUID().replaceAll('-','')}
+    const preview=await (await request(base+'/preview','POST',payload)).json()
+    const dst=language==='en'?'de':'en'
+    const old=message()['subject_'+dst]+'\n'+message()['body_'+dst]
+    const copy=preview.subject+'\n'+preview.body
+    if(old===copy)return 'Translation already matches. No new version.'
+    if(!confirm(preview.method+'\n\nCurrent\n'+old+'\n\nProposed\n'+copy+'\n\nReplace '+dst.toUpperCase()+' and keep the previous version?'))return 'Preview declined. No changes.'
+    await write(r,'translate',{...fields,proposal:preview.proposal||'',replace_translation:true})
+    language=dst
+    await load()
+    return 'Translation saved · v'+current().saved_version+' · '+preview.method
+  })
 }
 el('validate').onclick = () => change('validate',revisionFields())
 for (const [id,lang] of [['copy',''],['copyDe','_de'],['copyEn','_en']]) el(id).onclick = async () => {
@@ -402,7 +507,12 @@ for (const [id,lang] of [['copy',''],['copyDe','_de'],['copyEn','_en']]) el(id).
   try {
     await navigator.clipboard.writeText([m['subject'+lang],m['body'+lang]].filter(Boolean).join('\n\n'))
     text('copyResult','Copied to clipboard. Keep this draft private.')
-  } catch { text('copyResult','Clipboard unavailable. Select the draft text to copy it manually.') }
+  } catch {
+    const field=el('copyManual')
+    field.value=[m['subject'+lang],m['body'+lang]].filter(Boolean).join('\n\n')
+    field.hidden=false;field.focus();field.select()
+    text('copyResult','Clipboard unavailable. Press Ctrl+C to copy the selected text.')
+  }
 }
 el('close').onclick = () => el('review').close()
 el('all').onclick = () => { if (discard()) { showStep(step); dialog() } }
@@ -422,7 +532,12 @@ for (const id of ['body','subject']) el(id).oninput = () => {
   el('validate').disabled = el('translate').disabled = true
   count()
 }
-window.addEventListener('beforeunload',event=>{ if (dirty) { event.preventDefault(); event.returnValue = true } })
+window.addEventListener('pagehide',()=>{
+  if(product && data && current())keep(key,{revision,source:data.source,company:current().id,step,language,view,
+    eligible:el('eligible').checked,method:el('method').value,version:current().version,
+    edit:practice&&dirty?{subject:el('subject').value,body:el('body').value}:null})
+})
+window.addEventListener('beforeunload',event=>{ if (dirty&&!practice) { event.preventDefault(); event.returnValue = true } })
 el('export').onclick = () => work('Checking the saved versions…',async () => {
   const blob = await (await request(base+'/export?'+new URLSearchParams({revision,source:data.source}))).blob()
   const a = make('a','')
@@ -432,5 +547,15 @@ el('export').onclick = () => work('Checking the saved versions…',async () => {
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   return 'Private assessment package prepared. Keep it outside version control.'
 })
+if(held){
+  el('method').value='saved'
+  el('load').textContent='Reload portfolio'
+  el('languageMode').disabled=true
+}
 paintCity(city)
-reload()
+if(held&&(el('buyer').value!=='Office Manager'||!['Nuremberg','Leipzig'].includes(city))){
+  for(const child of el('main').children){
+    if(child.id!=='target95'&&!child.matches('nav,script,link'))child.hidden=true
+  }
+  el('main').append(make('p','The original publication is available under its original Office Manager profile. Your working shortlist is above.'))
+}else reload()

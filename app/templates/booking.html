@@ -28,7 +28,8 @@
     <div class="panel calendar" id="calendar">
       {% if not practice %}
       <div class="heading"><h2>Test appointment</h2>
-      <a class="s7link" href="/crm?view=voice" target="_blank" rel="noopener">Open CRM ↗</a></div>
+      {% if request.state.tab is defined %}<a class="s7link" href="/crm?view=voice&talk=1">Open interactive history</a>
+      {% else %}<a class="s7link" href="/crm?view=voice" target="_blank" rel="noopener">Open CRM ↗</a>{% endif %}</div>
       <div id="selection" aria-live="polite"></div>
       <details id="chooseSlot"><summary>Choose a time</summary>
       {% endif %}

@@ -1,0 +1,18 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lunch Planner · Bella&amp;Bona</title>
+<link rel="icon" href="/static/assets/mark.svg">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="/static/js/local-plan.js"></script>
+</head><body>
+{% set prefix="/" %}{% set planner_page=true %}{% include "rail.html" %}
+<div class="workspace"><header lang="en">
+<button class="plain" id="nav" aria-controls="rail" aria-expanded="true" aria-label="Toggle navigation">{{ icon('panel',21) }}</button>
+<strong>Lunch Planner</strong><span class="compact-brand">Bella&amp;Bona</span>
+<div class="conditions"><span class="simulation">{{ icon('flask',16) }}Local simulation</span></div>
+</header>
+<div class="calculator" data-city="{{ request.state.market.city }}" data-campaign="{{ request.state.market.campaign }}">{{ content|safe }}</div></div>
+</body></html>

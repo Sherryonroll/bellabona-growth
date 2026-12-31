@@ -49,8 +49,11 @@ class Access:
         response.set_cookie("growth_session", key, max_age=3600, httponly=True, samesite="strict")
         return response
 
+    def session_for(self, request: Request):
+        return self.sessions.get(request.cookies.get("growth_session", ""))
+
     def authenticate(self, request: Request, origin: str) -> None:
-        session = self.sessions.get(request.cookies.get("growth_session", ""))
+        session = self.session_for(request)
         if not session or session.expires <= monotonic():
             raise Problem(401, "session", "Open private/open.html to start a local session.")
         if request.headers.get("sec-fetch-site", "same-origin") not in {"none", "same-origin"}:
@@ -82,11 +85,16 @@ class Boundary:
                 started = True
                 gateway = b""
                 permissions = b"microphone=(), camera=()" if scope["path"] == "/voice" else b"microphone=(self), camera=()"
-                if (scope["path"] == "/voice" and self.voice and self.voice.hosted
-                        and not self.voice.adapter.mocked and message["status"] == 200
+                if getattr(self.access, "unified", False):
+                    permissions = b"microphone=(), camera=()"
+                    if scope["path"] == "/planner/":
+                        gateway = b" http://127.0.0.1:54321/functions/v1/intake"
+                if (scope["path"] == "/voice" and self.voice and (getattr(self.voice, "inline", False)
+                        or self.voice.hosted and not self.voice.adapter.mocked) and message["status"] == 200
                         and request.state.session.workspace == self.voice.workspace()):
-                    gateway = b" https://api.retellai.com/webrtc-proxy/"
-                    permissions = b"microphone=(self), camera=()"
+                    if not getattr(self.access,"unified",False) or getattr(request.state,"talk",False):
+                        gateway = b" https://api.retellai.com/webrtc-proxy/"
+                        permissions = b"microphone=(self), camera=()"
                 message["headers"].extend([
                     (b"x-request-id", request.state.rid.encode()), (b"cache-control", b"no-store"),
                     (b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"no-referrer"),
@@ -120,7 +128,16 @@ class Boundary:
 
             return await self.app(scope, replay, secured)
         except Problem as exc:
-            response = failure(request, exc)
+            if exc.status == 401 and getattr(self.access,"unified",False):
+                if request.method=="GET" and request.headers.get("sec-fetch-dest")=="document":
+                    response=Response("""<!doctype html><meta charset="utf-8"><title>Session ended</title>
+                    <main><h1>Your private session has ended</h1><p>Close this window and restart Growth OS
+                    from PowerShell in the project folder. Saved work remains available after sign-in.</p>
+                    <pre>&amp; .\\private\\S9\\Development\\Start-GrowthOS.ps1</pre></main>""",status_code=401,media_type="text/html")
+                else:
+                    response=failure(request,Problem(401,"session","Session expired. Close this window and restart Growth OS in PowerShell."))
+            else:
+                response = failure(request, exc)
         except TimeoutError:
             response = failure(request, Problem(408, "read", "Request timed out. Try again."))
         except Exception:

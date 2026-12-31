@@ -15,6 +15,16 @@ async function run() {
     page.setDefaultTimeout(7500)
     const errors = []
     const requests = []
+    // A standalone checkout has no published research database.
+    // Keep service-backed modes intact and mock only the empty overview read.
+    if (!process.argv.some(arg => ['--live','--s3','--s4'].includes(arg))) {
+      await page.route(/\/api\/v1\/research\?brief=true$/, async route => {
+        const response = await context.request.get(new URL('/api/v1/campaign',route.request().url()).href)
+        assert.equal(response.status(),200)
+        const {revision} = await response.json()
+        return route.fulfill({json:{revision,run:null,rows:[]}})
+      })
+    }
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text())
@@ -60,7 +70,7 @@ async function run() {
     assert.equal(await text('microphone'), 'Not tested')
     assert.deepEqual(await page.locator('.pipeline b').allTextContents(), Array(4).fill('0'))
     assert.match(await page.locator('.stages').textContent(), /Ranked 0 · Drafted 0 · Interested 0/)
-    assert.equal(await page.locator('.upcoming').count(), 6)
+    assert.deepEqual((await page.locator('.upcoming').allTextContents()).map(s=>s.trim()), ['Lunch Planner','Analytics','Settings'])
     assert.equal(await page.locator('nav a[href="/research"]').count(), 1)
     for (const [width, name] of [[1440,'desktop'],[768,'tablet'],[390,'mobile'],[320],[901],[1024],[1141],[1280]]) {
       await page.setViewportSize({width, height: width === 390 ? 844 : 900})
@@ -142,7 +152,7 @@ async function run() {
       if (mode === 'error') return route.fulfill({status:503, json:{
         error:{code:'offline',message:'Local model unavailable. Check Ollama and the installed model.'},request_id:'abc123456'}})
       const result = {classifications:[{kind:'suspicious',source:'aaaa-1',count:null}],
-        hiring_signals:[],conflicts:{},suggested_internal_action:'review_suspicious_input'}
+        hiring_signals:[],conflicts:{},evidence_references:{},suspicious:true,suggested_internal_action:'review_suspicious_input'}
       return route.fulfill({json:{revision:body.revision, submission:body.submission, persona:await value('persona'),
         run:await byId('main').getAttribute('data-run'), validation:'passed', result,sources:{'aaaa-1':body.text},timing:{}}})
     })

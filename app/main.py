@@ -17,11 +17,12 @@ from .intelligence import Intelligence
 from .ollama import Ollama
 
 
-def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None, booking=None, creative=None) -> FastAPI:
+def create_app(settings: Settings | None = None, provider: Ollama | None = None, *, voice=None, booking=None, creative=None, access=None, studio_source=None) -> FastAPI:
     config = settings or Settings()
     model = provider or Ollama(config)
     service = Intelligence(model)
-    access = Access()
+    access = access or Access()
+    cities = (*CITIES, "Leipzig") if getattr(access,"unified",False) else CITIES
     templates = Jinja2Templates(directory=ROOT / "templates")
 
     @asynccontextmanager
@@ -53,10 +54,10 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
     from .research.api import research
     app.include_router(research)
     from .outreach.api import studio_router
-    app.include_router(studio_router(model))
+    app.include_router(studio_router(model, studio_source))
     from .voice.studio import Studio, voice_router
     studio = voice or Studio()
-    if studio.hosted and studio.origin == "live":
+    if studio.hosted and studio.origin == "live" and not getattr(access,"unified",False):
         from .booking.routes import Booking
         booking = Booking(practice=False)
     app.state.booking = booking
@@ -90,7 +91,7 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
     async def dashboard(request: Request) -> Response:
         session = request.state.session
         return templates.TemplateResponse(request, "dashboard.html", {
-            "campaign": session.campaign, "csrf": session.csrf, "cities": CITIES,
+            "campaign": session.campaign, "csrf": session.csrf, "cities": cities,
             "personas": PERSONAS, "scenarios": scenarios(session.campaign.city), "model": config.ollama_model,
         })
 
@@ -108,7 +109,7 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
     async def intelligence_workspace(request: Request) -> Response:
         session = request.state.session
         return templates.TemplateResponse(request, "research.html", {
-            "csrf": session.csrf, "campaign": session.campaign, "cities": CITIES, "personas": PERSONAS})
+            "csrf": session.csrf, "campaign": session.campaign, "cities": cities, "personas": PERSONAS})
 
     @app.get("/api/v1/health")
     async def health() -> dict:
@@ -124,7 +125,8 @@ def create_app(settings: Settings | None = None, provider: Ollama | None = None,
 
     @app.put("/api/v1/campaign")
     async def change(request: Request, body: Change) -> dict:
-        current = request.state.session.update(body)
+        current = (access.campaigns.switch(request.state.session,body) if hasattr(access,"campaigns") and request.state.area=="review"
+                   else request.state.session.update(body))
         return {**current.model_dump(), "scenarios": scenarios(current.city)}
 
     @app.get("/api/v1/intelligence/scenarios")

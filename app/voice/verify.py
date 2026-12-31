@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .vault import Credentials, IDENTIFIER, VAULT, VoiceError, unlock
 
 EMMA = "Emma | Bella&Bona AI Sales Assistant"
+EMMA_DEVELOPMENT = "Emma | Growth OS S9A.4 Development"
 API = "https://api.retellai.com"
 
 
@@ -96,7 +97,8 @@ async def inspect_agent(creds: Credentials, transport) -> Report:
         return await request_json(transport, request)
 
     agent = await get("get-agent", creds.agent)
-    if agent.get("agent_id") != creds.agent or agent.get("agent_name") != EMMA:
+    expected_name = EMMA_DEVELOPMENT if getattr(creds,"development",False) else EMMA
+    if agent.get("agent_id") != creds.agent or agent.get("agent_name") != expected_name:
         raise VoiceError("wrong_agent")
     engine = agent.get("response_engine") or {}
     guards = agent.get("guardrail_config") or {}
@@ -117,6 +119,9 @@ async def inspect_agent(creds: Credentials, transport) -> Report:
             llm = await get("get-retell-llm", engine.get("llm_id"), version)
             if llm.get("llm_id") != engine["llm_id"] or llm.get("version") != version:
                 raise VoiceError("wrong_version")
+            if getattr(creds,"development",False):
+                from .development import validate_revision
+                validate_revision(agent,llm)
             configured = list(llm.get("general_tools") or [])
             for state in llm.get("states") or []:
                 configured.extend(state.get("tools") or [])

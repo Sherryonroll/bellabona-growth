@@ -34,6 +34,7 @@ class Command(Strict):
     language_mode: Literal["de","en","both"] = "both"
     translation_revision: int | None = Field(default=None, ge=1)
     replace_translation: bool = False
+    proposal: str = Field(default="",max_length=32)
 
 
 def need(ok, message="This sequence has changed. Reload the current review."):
@@ -175,7 +176,27 @@ async def execute(session, cmd, client, loader=portfolio.load):
                     if message["channel"] == old[cmd.step]["channel"]:
                         messages[i] = bilingual.finish(record, session.campaign.persona, i,
                             dict(message, language_mode=cmd.language_mode, translation_revision=cmd.version+1))
+            elif cmd.action=="translate" and cmd.proposal:
+                proposal=getattr(session,"translation",None)
+                msg=old[cmd.step]
+                need(p.get("local_practice") and proposal and cmd.replace_translation and
+                     proposal[:-1]==(cmd.proposal,cmd.company,cmd.version,cmd.revision,cmd.step,cmd.language)
+                     and msg["translation_revision"]==cmd.translation_revision and msg["stale"]!=cmd.language)
+                dst="de" if cmd.language=="en" else "en"
+                translation=proposal[-1]
+                updated=dict(msg,stale="",translation_revision=cmd.version+1,origin="Local translation · review required",
+                             reason="Check translation and facts",model="qwen3:4b",selection=None,decision="")
+                updated["body_"+dst]=translation["body"]
+                updated["subject_"+dst]=translation["subject"]
+                messages[cmd.step]=bilingual.finish(record,session.campaign.persona,cmd.step,updated)
             else:
                 messages[cmd.step] = bilingual.revise(record, session.campaign.persona, cmd.step, old[cmd.step], cmd)
+    if p.get("local_practice"):
+        if cmd.action=="edit" and messages[cmd.step].get("edit_kind")=="Review required":
+            from .practice import private_copy
+            private_copy(cmd.subject,cmd.body,row,p["records"])
+        if old and cmd.action in {"generate","edit","translate"} and all(
+            all(a[k]==b[k] for k in ("body_en","body_de","subject_en","subject_de")) for a,b in zip(old,messages)):
+            raise Problem(409,"same","No different wording. Saved version unchanged. Try another step or edit manually.")
     fresh = await asyncio.to_thread(loader, session)
     return await asyncio.to_thread(commit, fresh, session, cmd, digest, messages, stats)

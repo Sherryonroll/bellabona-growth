@@ -38,6 +38,12 @@ CONSIDERATIONS = {
 
 
 def strategy(row, persona):
+    from .practice import COPY
+    if row.get("practice_copy") and persona in COPY:
+        topic,first,_,idea,action=COPY[persona]
+        return dict(persona=persona,topic=topic.split("|")[1],cta=action.split("|")[1],
+                    opportunity=first.split("|")[1],value=idea.split("|")[1],planner=False,
+                    hypothesis="Test relevance before assuming a need.",invitation=action.split("|")[1])
     from .site_copy import selected
     scene=selected(row,persona)
     if scene:

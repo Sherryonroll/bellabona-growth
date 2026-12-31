@@ -183,6 +183,7 @@ async def inspect(folder):
     m.meta={'simulation_ref':sha256(key.encode()).hexdigest()}
     await execute()
     assert d.pending() is None and d.balance()==(599,1558000) and not ar.recording.exists() and not ar.notes.exists()
+    ar.require_consent()  # A cost-only reconciliation is not consent withdrawal.
     try:await execute()
     except VoiceError as e:assert str(e)=='no_outstanding_reservation'
     else:raise AssertionError()

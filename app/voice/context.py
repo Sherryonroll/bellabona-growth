@@ -135,6 +135,13 @@ def enrich(e, turns):
                     continue
                 elif re.match(r" (?:people |employees )?(?:currently |usually )?(?:order|buy|eat|use) (?:a |their |the )?(?:meal|lunch|service)",after):
                     field="current"
+                elif correct and last=="employees" and re.search(r"\bwe have $",before) and re.match(
+                        r",? (?:and )?(?:only )?\d+ (?:are )?(?:normally |usually )?on[ -]?site\b",after):
+                    field="employees"
+                elif re.match(r" (?:employees |people )?(?:work |are )?(?:on )?(?:the )?day[ -]shift\b",after):
+                    field="day_shift"
+                elif re.match(r" (?:people |employees )?(?:are )?(?:on[ -]?site )?(?:at once|simultaneously|at a time)\b",after):
+                    field="simultaneous"
                 elif shift_count(before,after):
                     field="late_shift"
                 elif re.match(r" (?:(?:people|staff|employees|workers|colleagues) )?(?:(?:usually|work|are|typically|regularly|normally|come) )*(?:on.?site|in (?:the |our )?office|attend|come in|present)\b",after):
@@ -154,6 +161,13 @@ def enrich(e, turns):
         if re.search(r"\b(?:no longer have|do not have|don't have|no) (?:a )?(?:staff )?canteen\b",s):
             e.canteen=e.canteen_objection=e.gap=e.closing=e.closing_turn=None
         if not rejected and "?" not in s:
+            if re.search(r"\b(?:looking for|need|want|seeking) (?:a |an? alternative )?(?:dinner|evening meal)\b",s) and not re.search(r"\b(?:not|don't|never)\b",s):
+                put("dinner",True,n)
+            if re.search(r"\bacross (?:both|the two|those) shifts\b",s):
+                put("shift_scope","Across shifts, not simultaneous occupancy",n)
+            if re.search(r"\b(?:i would like|we would like|can we arrange) (?:to try )?(?:a )?tasting\b",s):
+                put("interest","tasting",n)
+                e.interest=n
             if re.search(r"\b(?:our|we have a|we use a|we already have a|the current) (?:staff |company )?(?:cafeteria|canteen)\b",s):
                 e.canteen=n
             if SUPPLIER.search(s) or re.search(r"\b(?:our|current|existing|have a|we use|having|we've got a|already use|from an?|by an?) (?:an? )?(?:(?:current|outside|external|lunch|catering|food|meal) )*(?:provider|supplier|caterer|vendor)\b",s):
@@ -223,7 +237,7 @@ def enrich(e, turns):
             e.interest=n
         if facts.get("switching") or facts.get("menu"):
             e.interest=e.interest or n
-    for field in ("employees","attendance","current","expected","late_shift"):
+    for field in ("employees","attendance","current","expected","late_shift","day_shift","simultaneous"):
         attr="participation" if field=="current" else field
         ref={"employees":"employee_turn","attendance":"attendance_turn","current":"participation_turn"}.get(field)
         if ref and getattr(e,ref) and field in facts and getattr(e,ref)>facts[field]["turns"][-1] and any(

@@ -1,4 +1,6 @@
 import './rail.js'
+import {concepts} from './concepts.js'
+import {product,keep,restore} from './state.js'
 const $=id=>document.getElementById(id)
 const base='/api/v1/creative'
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
@@ -66,7 +68,7 @@ function controls(){
  const actual=$('story').value==='auto'?story:$('story').value
  $('numbers').hidden=actual!=='budget'
  const duration=actual==='resignation'?16:catalogue.briefs.find(b=>b.angle===source().angle&&b.format==='Video')?.seconds||12
- $('spec').textContent=source().id+' · '+$('placement').value+' · '+(f==='Video'?duration+' s MP4':f==='Carousel'?'4 square PNGs':'Square PNG')
+ $('spec').textContent='Source '+source().id+' → '+$('city').value+' · '+$('placement').value+' · '+(f==='Video'?duration+' s MP4':f==='Carousel'?'4 square PNGs':'Square PNG')
  $('one').textContent='Render '+f.toLowerCase()
 }
 function place(){
@@ -110,6 +112,7 @@ function changed(id){
     if(d.lines[lang]===preset(lang,before))delete d.lines[lang]
    }
   }
+  if(id==='persona'&&d.persona==='Finance Manager')$('cta').value=d.cta='Lunchbudget berechnen'
   if(id==='format')place()
   if(id==='hook'&&language())d.lines[language()]=d.hook
  }
@@ -120,7 +123,7 @@ function selection(){
  $('batch').textContent='Render selected ('+count+')'
  $('batch').disabled=busy||!count
  $('catalogue').textContent='Select a subset · '+count+' of 30 briefs'
- $('estimate').textContent='30 ads · 60 files · '+languages[$('batchLang').value]
+ $('estimate').textContent=$('batchCity').value+' · 30 ads · 60 files · '+languages[$('batchLang').value]
 }
 function history(runs){
  // Keep the most recent complete campaign within reach among single-hook tests.
@@ -161,6 +164,7 @@ async function start(payload){
  if(busy)return
  clear()
  const token=epoch
+ $('summary').textContent='Submitting for local rendering…'
  busy=true
  for(const k of ['one','three','campaign'])$(k).disabled=true
  selection()
@@ -168,6 +172,7 @@ async function start(payload){
  if(requestKey?.body!==body)requestKey={body,key:crypto.randomUUID()}
  try{
   const result=await request('',{...payload,key:requestKey.key})
+  if(token===epoch)run=result.run
   requestKey=null
   history((await request()).runs)
   if(token!==epoch)return
@@ -183,8 +188,8 @@ async function start(payload){
   selection()
  }
 }
-async function openRun(id){
- clear();run=id;$('runs').value=id
+async function openRun(id,position=0,page=0){
+ clear();run=id;slot=position;card=page;$('runs').value=id
  if(id)await poll()
 }
 async function poll(){
@@ -194,6 +199,8 @@ async function poll(){
   if(token!==epoch)return
   const was=rows[slot]
   rows=data
+  if(!rows[slot])slot=0
+  if(!rows[slot].info?.files?.[card])card=0
   const passed=rows.filter(r=>r.state==='passed').length
   const current=$('runs').selectedOptions[0]
   if(current?.value===id)current.text=current.text.replace(/\d+\/\d+ passed/,passed+'/'+rows.length+' passed')
@@ -201,14 +208,15 @@ async function poll(){
   const active=rows.find(r=>r.state==='running')
   const progress=r=>r.item.format==='Video'?Math.floor(100*r.progress/((r.item.seconds||16)*30))+'%':'rendering'
   $('summary').textContent=passed+' / '+rows.length+' QA passed · '+failed+' failed · '+rows.filter(r=>r.decision==='approved').length+' human-approved'+
-   (active?' · '+active.item.creative_id+' '+progress(active):'')
+   (active?' · '+active.item.creative_id+' '+progress(active):'')+
+   (passed+failed<rows.length?' · '+(rows.length-passed-failed)+' remaining · Continues while you navigate. Keep Growth OS open.':'')
   $('zip').disabled=passed!==rows.length
   if(rows.length===30&&passed===30&&$('latest').hidden){
    $('latest').hidden=false
    $('latest').onclick=()=>openRun(id)
   }
   $('items').replaceChildren(...rows.map((r,i)=>{
-   const el=node('button',r.item.creative_id+'  '+(r.state==='passed'?'✓':r.state==='running'?progress(r):r.state))
+   const el=node('button',(rows.length<=3?r.item.format+' · ':'')+r.item.creative_id+'  '+(r.state==='passed'?'✓':r.state==='running'?progress(r):r.state))
    el.title=r.item.format+' · '+r.item.hook
    el.setAttribute('aria-pressed',String(i===slot))
    el.onclick=()=>{slot=i;card=0;show().catch(warn)}
@@ -255,6 +263,19 @@ async function show(){
  reuse.className='text'
  reuse.onclick=()=>reuseDraft(b)
  details.append(checks,reuse)
+ if(product){
+  const destination=new URL(b.destination)
+  const link=node('a','Open local Lunch Planner →')
+  const params=new URLSearchParams()
+  for(const name of ['utm_source','utm_medium','utm_campaign','utm_content']){
+   const value=destination.searchParams.get(name)
+   if(value&&/^[a-zA-Z0-9_-]{1,48}$/.test(value))params.set(name,value)
+  }
+  params.set('local_city',b.city)
+  link.href='/planner/?'+params
+  link.className='text'
+  details.append(link)
+ }
  const film=b.format==='Video',item=document.createElement(film?'video':'img')
  if(film){
   item.controls=true;item.playsInline=true;item.poster=base+path+'poster.png'
@@ -279,6 +300,15 @@ async function init(){
  options('persona',catalogue.buyers);options('city',catalogue.cities);options('cta',catalogue.ctas)
  options('batchCity',catalogue.cities)
  drafts=catalogue.briefs.map(fresh)
+ if(product)concepts(catalogue,request,(b,c,hook)=>{
+   const i=catalogue.briefs.findIndex(ref=>catalogue.stories[ref.angle]===c.story&&ref.format===b.format)
+   if(i<0){warn(Error('No matching template. Select a different format.'));return}
+   clear()
+   $('source').value=String(i)
+   drafts[i]={...fresh(source()),city:b.city,persona:b.buyer,language:b.language,cta:b.cta,hook,story:c.story,lines:{[b.language]:hook}}
+   edit()
+   $('summary').textContent=b.name+' · Selected question · Review the template and numbers before rendering.'
+ })
  edit()
  $('coverage').textContent='10 angles · 30 briefs · English and Deutsch'
  catalogue.briefs.forEach((b,i)=>{
@@ -324,6 +354,21 @@ async function init(){
   $('source').value=catalogue.briefs.indexOf(first)
   edit()
  }
- await openRun(initial?.batch||'')
+ const saved=restore('creative')
+ if(saved && saved.drafts.length===drafts.length && drafts.every((d,i)=>d.id===saved.drafts[i].id)){
+  drafts=saved.drafts
+  $('source').value=saved.source
+  edit()
+  for(const box of $('options').querySelectorAll('input'))box.checked=saved.selection.includes(box.value)
+  $('batchLang').value=saved.language
+  $('batchCity').value=saved.city
+  $('batchFood').checked=saved.food
+  selection()
+ }
+ window.addEventListener('pagehide',()=>keep('creative',{drafts,run:run||requestKey?.key||'',slot,card,source:$('source').value,
+  selection:selected(),language:$('batchLang').value,city:$('batchCity').value,food:$('batchFood').checked}))
+ if(saved && (!saved.run || catalogue.runs.some(r=>r.batch===saved.run)))
+  await openRun(saved.run||'',saved.slot,saved.card)
+ else await openRun(initial?.batch||'')
 }
 if($('editor'))init().catch(warn)

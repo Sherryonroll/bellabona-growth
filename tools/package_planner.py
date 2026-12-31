@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "planner"
 FILES = set("_headers index.html lunch.svg Manrope-OFL.txt manrope.woff2 mark.svg plan.mjs planner.mjs settings.mjs style.css".split())
-ENDPOINT = "https://ksfgaolfkfsrhaswmrra.supabase.co/functions/v1/intake"
+ENDPOINT = "https://exampleprojectrefabc.supabase.co/functions/v1/intake"
 CHECKS = {"database", "tls", "turnstile", "cors", "logging", "permissions", "retention"}
 
 

@@ -9,14 +9,15 @@ from ..core import Problem
 from . import portfolio, studio
 
 
-def studio_router(client):
+def studio_router(client, source_loader=None):
+    load = source_loader or portfolio.load
     router = APIRouter(prefix="/api/v1/outreach")
     slot = asyncio.Lock()
     attempts = deque()
 
     async def snapshot(session, company=None):
         revision = session.campaign.revision
-        source = await asyncio.to_thread(portfolio.load, session)
+        source = await asyncio.to_thread(load, session)
         result = await asyncio.to_thread(studio.read, source, session, company)
         session.verify(revision)
         return result
@@ -38,9 +39,9 @@ def studio_router(client):
                 raise Problem(429, "busy", "Generation busy. Resume missing sequences in a minute.")
             async with slot:
                 attempts.append(monotonic())
-                version = await studio.execute(request.state.session, body, client, portfolio.load)
+                version = await studio.execute(request.state.session, body, client, load)
         else:
-            version = await studio.execute(request.state.session, body, client, portfolio.load)
+            version = await studio.execute(request.state.session, body, client, load)
         return dict(version=version, send_allowed=False)
 
     @router.get("/export")

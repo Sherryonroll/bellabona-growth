@@ -1,0 +1,18 @@
+const run=require('../tools/growth.cjs')
+const assert=require('node:assert/strict')
+const dir='private/final-review/regression'
+require('node:fs').mkdirSync(dir,{recursive:true})
+run('check',async(p,c,o)=>{
+  await p.goto(o+'/voice?talk=1')
+  await p.locator('#allowance95').filter({hasText:/remaining|unavailable/}).waitFor({timeout:8000})
+  console.log(await p.locator('#allowance95').textContent())
+  const mic=await p.evaluate(async()=>[document.featurePolicy.allowsFeature("microphone"),(await navigator.permissions.query({name:'microphone'})).state])
+  console.log('Microphone policy, state',mic)
+  assert.equal(mic[0],true)
+  assert.equal(mic[1],'prompt')
+  assert(await p.locator('#start').isDisabled())
+  await p.screenshot({path:dir+'/Emma-locked.png',fullPage:true})
+  const r=await c.request.get(o+'/api/v1/targets')
+  console.log(r.status())
+  if(r.ok())console.log((await r.json()).metrics)
+}).catch(e=>{console.error(e.message);process.exitCode=1})

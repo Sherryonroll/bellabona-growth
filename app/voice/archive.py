@@ -1,4 +1,5 @@
 """Operator-local evidence. No signed links or temporary join details on disk."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -31,6 +32,8 @@ class Archive:
         self.folder = folder
         self.recording = folder / (self.code + ".wav.dpapi")
         self.notes = folder / (self.code + ".json.dpapi")
+        self.pending = folder / (self.code + ".review.dpapi")
+        self.refusal = folder / (self.code + ".refusal.dpapi")
         self.ticket = folder / (self.scope["request"] + ".ticket.dpapi")
 
     def require_consent(self):
@@ -42,6 +45,27 @@ class Archive:
             self.require_consent()
             return
         write_private(self.ticket, json.dumps(self.scope).encode())
+
+    def stop_followup(self):
+        self.require_consent()
+        if not self.refusal.exists():
+            write_private(self.refusal,self.code.encode())
+
+    def checkpoint_result(self, result, refusal):
+        self.require_consent()
+        # The signed recording URL is excluded by Result. Never store join credentials.
+        write_private(self.pending,json.dumps(dict(scope=self.scope,result=result.model_dump(),
+                                                   refusal=refusal)).encode())
+
+    def read(self, path):
+        self.require_consent()
+        if path not in (self.notes,self.pending) or path.is_symlink() or path.stat().st_size>8_000_000:
+            raise VoiceError("unsafe_storage")
+        data=json.loads(dpapi(path.read_bytes()))
+        if data.get("scope")!=self.scope:
+            raise VoiceError("scope_mismatch")
+        self.require_consent()
+        return data
 
     def save(self, outcome, result):
         self.require_consent()
@@ -61,7 +85,16 @@ class Archive:
         self.require_consent()
         write_private(self.recording, self.code.encode() + data)
 
-    def discard(self):
-        write_private(self.ticket, json.dumps({**self.scope, "withdrawn": True}).encode())
+    def discard(self,reason="withdrawal"):
+        if reason not in ("withdrawal","confirmed_control","history_control","spoken_caption","spoken_result","spoken_audio_check"):
+            raise VoiceError("invalid_withdrawal")
+        if self.ticket.is_symlink():
+            raise VoiceError("unsafe_storage")
+        existing=json.loads(dpapi(self.ticket.read_bytes())) if self.ticket.exists() else {}
+        if not existing.get("withdrawn"):
+            write_private(self.ticket, json.dumps({**self.scope,"withdrawn":True,"reason":reason,
+                          "at":datetime.now(timezone.utc).isoformat()}).encode())
         self.recording.unlink(missing_ok=True)
+        self.pending.unlink(missing_ok=True)
+        self.refusal.unlink(missing_ok=True)
         self.notes.unlink(missing_ok=True)

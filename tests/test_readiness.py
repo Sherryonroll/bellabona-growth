@@ -5,7 +5,7 @@ from tools.package_planner import build, fingerprint, validate, FILES, SOURCE, e
 
 
 def test_private_tls(monkeypatch):
-    address = "postgresql://bb_operator.ksfgaolfkfsrhaswmrra:fixture@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
+    address = "postgresql://bb_operator.exampleprojectrefabc:fixture@aws-1-eu-west-1.pooler.supabase.com:5432/postgres"
     for suffix in ["", "?sslmode=require", "?sslmode=verify-full&sslmode=disable"]:
         monkeypatch.setenv("BB_OPERATOR_URL", address+suffix)
         with pytest.raises(ValueError):

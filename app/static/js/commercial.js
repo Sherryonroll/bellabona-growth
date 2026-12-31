@@ -1,4 +1,5 @@
 // Same frozen review as the CSV and draft brief. Text nodes only, including citations.
+import {excerpt,question} from './citations.js'
 const get=id=>document.getElementById(id)
 const node=(tag,text='',cls='')=>{
   const e=document.createElement(tag)
@@ -39,6 +40,7 @@ const button=(text,action,cls='secondary')=>{
   b.onclick=action
   return b
 }
+import {restore,keep} from './state.js'
 export function resetPortfolio(){
   const target=get('workplaces')
   if(!target||target.hidden)return
@@ -88,7 +90,7 @@ function drawer(r,data,review){
     line('Next action',r.action)
     heading('Outreach strategy')
     line('Approach',r.angle)
-    content.append(node('blockquote',r.question))
+    content.append(node('blockquote',question(r.question)))
     if(r.rank<=10){
       if(data.engine.reviewed){
         const link=node('a','Open Outreach Studio draft →','draft-link')
@@ -101,12 +103,19 @@ function drawer(r,data,review){
     for(const t of r.trace)line(t.key+'  '+(t.points>0?'+':'')+t.points,t.reason)
   }
   heading('Source evidence')
+  const seen=new Set()
   for(const v of r.evidence){
+    const key=JSON.stringify([v.field,v.url,v.excerpt,v.observation_date,v.ref])
+    if(seen.has(key))continue
+    seen.add(key)
     const block=node('details')
     const title=node('summary',(labels[v.field]||v.field)+' · '+v.value+' · '+v.status)
     block.append(title,node('p',v.scope+' · '+(v.origin||'Retained')+' · '+(v.transport||v.method)),
       node('small','Observation '+day(v.observation_date)+' · retrieved '+day(v.retrieved)+' · '+v.ref),
-      node('blockquote',v.excerpt))
+      node('p',excerpt(v.excerpt,'Source fragment · inspect the original below.')))
+    const raw=node('details','','citation')
+    raw.append(node('summary','Original retained excerpt'),node('blockquote',v.excerpt))
+    block.append(raw)
     if(v.note)block.append(node('p',v.note))
     block.append(source(v.url,'Open source ↗'))
     content.append(block)
@@ -152,7 +161,7 @@ export function showPortfolio(data,revision,review){
   toolbar.append(title,search,select,link)
   const bar=node('div','','commercial-bar')
   for(const [key,text] of [['all','Reviewed'],['top','Top ten'],['signal','Current signals'],['negative','Negative signals']]){
-    const b=button(text,()=>{select.value=key;draw()})
+    const b=button(text,()=>{select.value=key;select.onchange()})
     b.dataset.facet=key
     bar.append(b)
   }
@@ -192,6 +201,14 @@ export function showPortfolio(data,revision,review){
       panel.append(item)
     }
   }
-  select.onchange=search.oninput=draw
+  const previous=restore('leads')
+  if(previous?.revision===revision && previous.digest===data.ranking.revision){
+    search.value=previous.search
+    select.value=previous.filter
+  }
+  select.onchange=search.oninput=()=>{
+    keep('leads',{revision,digest:data.ranking.revision,search:search.value,filter:select.value})
+    draw()
+  }
   draw()
 }

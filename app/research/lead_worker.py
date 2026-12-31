@@ -107,11 +107,11 @@ def gate(job,operation):
         return lead_permit.check(db,job,operation)
 
 
-def discover(job,cfg,provider):
+def discover(job,cfg,provider,*,reviewed_terms=None):
     from .strategy import resolve
     seen={}
     error=""
-    for query in terms(cfg):
+    for query in (terms(cfg) if reviewed_terms is None else reviewed_terms):
         try:
             hits=provider.request(job,"search",{"query":query})
         except Retry:

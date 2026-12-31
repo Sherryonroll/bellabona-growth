@@ -1,4 +1,6 @@
-import './rail.js'
+import {trackMarket} from './rail.js'
+import {product} from './state.js'
+import {showOrder} from './order.js'
 import {orderPanel, startOrder, showResults, clearResults} from './lead-results.js'
 import {evidenceReview} from './evidence-review.js'
 import {paintCity} from './city.js'
@@ -19,6 +21,7 @@ const countText = (n,one,many=one+'s')=>n+' '+(n===1?one:many)
 let revision = el('main').dataset.revision, page = 0, data, epoch = 0, busy = false
 let requestId = crypto.randomUUID(), selected = ''
 let weighting=''
+let committed={city:city.value,persona:persona.value}
 paintCity(city.value)
 preview(form)
 
@@ -62,6 +65,7 @@ async function load(id=selected) {
           site:r.prospect.stages.verified_local,signals:{},address:{value:r.workplace},branches:[],rank:index+1,
           score:r.previous,completeness:r.completeness}}))
     }
+    if(product)next.permits=[]
     data=next
     selected=data.run?.id || ''
     error()
@@ -79,10 +83,21 @@ async function action(fn) {
   finally { busy=false; for(const control of form.elements) control.disabled=false; if(data)orderPanel(data) }
 }
 async function change() {
-  const result=await api('campaign',{city:city.value,persona:persona.value,revision},'PUT')
-  const c=result
+  let c
+  try{
+    c=await api('campaign',{city:city.value,persona:persona.value,revision},'PUT')
+  }catch(error){
+    city.value=committed.city
+    persona.value=committed.persona
+    throw error
+  }
+  committed={city:c.city,persona:c.persona}
+  city.value=c.city
+  persona.value=c.persona
   if (revision!==c.revision) {
+    if(product)el('rehearsal').hidden=true
     revision=c.revision
+    window.dispatchEvent(new Event('market95'))
     selected=''
     page=0
     data=null
@@ -97,12 +112,19 @@ async function change() {
     el('rows').replaceChildren()
     el('metrics').replaceChildren()
     el('history').replaceChildren()
+    el('main').dataset.revision=revision
+    document.querySelector('.campaign').dataset.city=c.city
     el('cityTitle').textContent=city.value=c.city
     paintCity(c.city)
     requestId=crypto.randomUUID()
   }
 }
-city.onchange=persona.onchange=()=>action(async()=>{ await change(); await load() })
+city.onchange=persona.onchange=()=>action(async()=>{
+  const write=change()
+  trackMarket(write.then(()=>true,()=>false))
+  await write
+  await load()
+})
 form.oninput=()=>{requestId=crypto.randomUUID();preview(form)}
 el('rescore').onclick=()=>{
   const weights=[...form.querySelectorAll('[name^=weight_]')].map(i=>i.valueAsNumber)
@@ -115,6 +137,7 @@ el('rescore').onclick=()=>{
 }
 form.onsubmit=e=>{
   e.preventDefault()
+  if(product)return
   if(data?.controlled){
     const p=data.controlled
     if(!p.ready||!p.preset||data.run||!data.permits.length)return
@@ -156,11 +179,22 @@ const directoryFilter=[...el('filter').options]
 function render() {
   const {run,rows,budget,history}=data
   orderPanel(data)
+  if(product){
+    showOrder(data,revision)
+    el('legacyQueue').hidden=!run||!!data.engine
+    if(!run){
+      el('stage').textContent='No saved research · '+city.value
+      el('history').hidden=true
+      for(const key of ['metrics','cost','problem','history','evidenceLog'])el(key).replaceChildren()
+      for(const key of ['pause','cancel','screening','leadResults','controlled','evidenceMetrics','opportunities'])el(key).hidden=true
+      return
+    }
+  }
   el('weightStatus').textContent=weighting?'Preview only · Saved evidence unchanged':''
   el('history').replaceChildren(...history.map(h=>new Option(date(h.created)+' · '+(data.register && h.id===run.id?'Prospect comparison':countText(h.config.target,'company','companies')),h.id)))
   el('history').value=selected
   el('history').hidden=!run
-  el('rescore').disabled=!!data.register
+  el('rescore').disabled=product||!!data.register
   if(data.register) el('weightStatus').textContent='Frozen comparison · select a company run to recalculate commercial fit'
   const active=['queued','running','paused'].includes(run?.state)
   el('pause').hidden=el('cancel').hidden=!active

@@ -7,7 +7,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from ..core import Problem, ROOT
+from ..core import Problem
+from ..demo_paths import resource
 
 
 def database():
@@ -19,12 +20,16 @@ def database():
 @contextmanager
 def tx(portfolio):
     name = database()
+    # The unified launcher pairs saved, held drafts with a separate synthetic editor.
+    if (name == "bb_s82_stage" and portfolio.get("synthetic") is True
+            and portfolio.get("local_practice") is True and os.environ.get("BB_STUDIO_STAGE") == "1"):
+        name = "bb_s5_stage"
     if name.endswith("_stage") != (portfolio.get("synthetic") is True or (name=="bb_s82_stage" and portfolio.get("engine_stage") is True)):
         raise Problem(403, "scope", "Check assessment and staging isolation.")
     ws, run = UUID(portfolio["workspace"]), UUID(portfolio["run"])
     try:
         with psycopg.connect(host="127.0.0.1", port=54329 if name=="bb_s82_stage" else 54322, dbname=name, user=name+"_editor",
-                             password=(ROOT.parent/"private"/name/"editor").read_text(),
+                             password=(resource(name)/"editor").read_text(),
                              options="-c search_path=pg_catalog,studio -c statement_timeout=4000",
                              connect_timeout=3, row_factory=dict_row) as db:
             db.execute("select set_config('app.workspace',%s,true), set_config('app.run',%s,true)",

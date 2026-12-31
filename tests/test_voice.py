@@ -116,12 +116,16 @@ async def exercise():
         assert (await finish()).json() == outcome.json() and len(calls) == 2
         assert studio.remaining == 594
         assert (await submit()).status_code == 409
-        assert (await c.post(ROOT+"/discard", json={"review":start["review"]})).json()["local_deleted"]
+        for payload in ({},{"confirmation":"end"},{"confirmation":"spoken"}):
+            rejected=await c.post(ROOT+"/discard",json={"review":start["review"],**payload})
+            assert rejected.status_code in (403,422)
+            assert (await finish()).json()==outcome.json()
+        assert (await c.post(ROOT+"/discard", json={"review":start["review"],"confirmation":"withdraw-and-delete"})).json()["local_deleted"]
         assert (await finish()).status_code == 409
         assert (await c.post(ROOT+"/recording", json={"review":start["review"]})).status_code == 404
         start["review"] = (await c.post(ROOT+"/review", json=body)).json()["review"]
-        assert (await c.post(ROOT+"/discard", json={"review":start["review"]})).status_code == 200
-        assert (await submit()).status_code == 409
+        assert (await c.post(ROOT+"/cancel", json={"review":start["review"]})).status_code == 200
+        assert (await submit()).status_code == 403
         start["review"] = (await c.post(ROOT+"/review", json=body)).json()["review"]
         session.campaign = session.campaign.model_copy(update={"revision":"0"*32})
         assert (await submit()).status_code == 409

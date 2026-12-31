@@ -1,4 +1,5 @@
-import {drawer} from './rail.js'
+import {product,keep,restore} from './state.js'
+import {drawer,trackMarket} from './rail.js'
 import {setupMicrophone} from './microphone.js'
 import {paintCity} from './city.js'
 import {showResult} from './result.js'
@@ -9,19 +10,44 @@ const city = el('city'), persona = el('persona'), scenario = el('scenario'), inp
 let campaign = {run: el('main').dataset.run, city: city.value, persona: persona.value, revision: el('main').dataset.revision}
 let running, saving = false, notification, pending, lastCancel = -Infinity, checkId = 0
 paintCity(campaign.city)
+import {pipeline as pipelineView} from './pipeline.mjs'
+const initialStages = document.querySelector('.stages').cloneNode(true)
+const stageLabels = [...document.querySelectorAll('.pipeline li')]
+const initialLabels = stageLabels.map(item=>item.querySelector('span').textContent)
 async function updatePipeline() {
-  const counts = document.querySelectorAll('.pipeline li b')
-  counts.forEach(el => {el.textContent = '0'})
+  if(product)return
+  const revision = campaign.revision
   const badge = document.querySelector('.pipeline-label span')
-  badge.textContent = 'Preview · no live activity'
+  const stages = document.querySelector('.stages')
+  function display(labels, values, status) {
+    badge.textContent = status
+    if(product){
+      el('coverage').textContent=status==='Loading research…'?status:
+        values[0]?values[1]+' '+labels[1].toLowerCase()+' from '+values[0]+' candidates. '+values[2]+' '+labels[2].toLowerCase()+'.':
+        'No saved pipeline for this selection.'
+      el('nextAction').textContent=values[0]?'Next · Check site headcount and buyer authority before considering a draft.':'Next · Explore offline simulation or choose a saved research city.'
+    }
+    stageLabels.forEach((item,i)=>{
+      item.title = labels[i]
+      item.querySelector('span').textContent = labels[i]
+      item.querySelector('b').textContent = values[i]
+    })
+  }
+  display(initialLabels, ['–','–','–','–'], 'Loading research…')
+  const notes = stages.querySelectorAll('p')
+  notes.forEach((p,i)=>{p.textContent = initialStages.querySelectorAll('p')[i].textContent})
   try {
     const data = await api('research?brief=true')
-    if (data.revision !== campaign.revision || !data.run || data.synthetic) return
-    const rows = data.rows
-    const values = [rows.length, rows.filter(r=>r.researched).length, rows.filter(r=>r.values.buyer).length, 0]
-    counts.forEach((el,i) => {el.textContent = values[i]})
-    badge.textContent = 'Latest research · ' + data.run.state
-  } catch { badge.textContent = 'Research unavailable' }
+    if (revision !== campaign.revision || data.revision !== revision) return
+    const view = pipelineView(data)
+    if (!view) return display(initialLabels, [0,0,0,0], 'Preview · no live activity')
+    display(view.labels, view.values, view.status)
+    if(product)el('coverage').textContent+=' '+view.note
+    notes[0].textContent = view.note
+    notes[1].textContent = 'Qualification requires verified fit, a named buyer and genuine interest. Simulations never count.'
+  } catch {
+    if (campaign.revision === revision) display(initialLabels,[0,0,0,0],'Research unavailable · reload to retry')
+  }
 }
 updatePipeline()
 
@@ -77,7 +103,10 @@ async function health() {
 
 el('refresh').onclick = health
 health()
-setupMicrophone(status)
+if(product){
+  el('openMic').hidden=true
+  el('microphone').textContent='Off in local mode'
+}else setupMicrophone(status)
 
 // The compact rail and the off-canvas drawer have independent states.
 
@@ -91,6 +120,13 @@ function orderPanels() {
 phone.onchange = orderPanels
 orderPanels()
 function navigation() {
+  if(product){
+    const lab=location.hash==='#lab'
+    el('overview').classList.toggle('lab-page',lab)
+    el('lab').hidden=!lab
+    el('health').hidden=el('overviewActions').hidden=pipeline.hidden=lab
+    if(lab)requestAnimationFrame(()=>window.scrollTo(0,0))
+  }
   document.querySelectorAll('aside a').forEach(a => {
     if (a.hash === (location.hash || '#overview')) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
@@ -110,10 +146,63 @@ function count() {
   el('counter').textContent = input.value.length + ' / 900'
 }
 function clearResult() {
+  analysis=null
   el('result').replaceChildren()
   el('result').hidden = el('error').hidden = true
 }
 let draft = ''
+let analysis=null
+function recent(){
+  if(!product)return
+  const list=el('labHistory')
+  list.querySelectorAll('button').forEach(b=>b.remove())
+  const rows=(restore('labHistory')||[]).filter(r=>r.data.revision===campaign.revision && r.data.run===campaign.run)
+  list.hidden=!rows.length
+  for(const entry of rows){
+    const b=document.createElement('button')
+    b.type='button'
+    b.className='secondary'
+    b.textContent=entry.at+' · '+entry.text.slice(0,40)
+    b.onclick=()=>{
+      if(running||saving)return
+      if(input.value!==entry.text&&!confirm('Restore this earlier analysis and replace the current text?'))return
+      scenario.value='custom'
+      draft=input.value=entry.text
+      count()
+      analysis=entry
+      showResult(el('result'), entry.data, entry.elapsed)
+    }
+    list.append(b)
+  }
+}
+function saveLab(){
+  keep('lab:'+campaign.city,{draft,scenario:scenario.value})
+  keep('labResult',analysis)
+}
+function restoreLab(){
+  const local=restore('lab:'+campaign.city)
+  draft=local?.draft||''
+  scenario.value=local?.scenario||'0'
+  input.value=scenario.selectedOptions[0]?.dataset.text??draft
+  const saved=restore('labResult')
+  if(saved?.data?.revision===campaign.revision && saved.data.run===campaign.run){
+    analysis=saved
+    showResult(el('result'), saved.data, saved.elapsed, false)
+  }
+  count()
+}
+restoreLab()
+const handoff=restore('evidence952')
+if(product&&handoff){
+  keep('evidence952',null)
+  if(handoff.city===campaign.city&&handoff.revision===campaign.revision&&(!draft||confirm('Replace your current Lab text with saved research excerpts?'))){
+    clearResult()
+    draft=input.value=handoff.text;scenario.value='custom';count()
+    document.querySelector('#lab .tag').textContent='Saved source excerpts · review only'
+  }
+}
+recent()
+window.addEventListener('pagehide',saveLab)
 function selectScenario() {
   clearResult()
   input.value = scenario.selectedOptions[0].dataset.text ?? draft
@@ -146,11 +235,14 @@ function cancel() {
 
 function applyCampaign(next) {
   const moved = next.city !== campaign.city
+  if(moved)saveLab()
   campaign = next
+  recent()
   updatePipeline()
   const main = el('main')
   main.dataset.revision = next.revision
   main.dataset.run = next.run
+  window.dispatchEvent(new Event('market95'))
   el('activeBuyer').textContent = next.persona
   if (moved) {
     draft = ''
@@ -163,8 +255,7 @@ function applyCampaign(next) {
       city.add(option, city.options.length - 1)
     }
     next.scenarios.forEach((s,i) => { scenario.options[i].dataset.text = s.text })
-    if (scenario.value === 'custom') scenario.value = '0'
-    selectScenario()
+    restoreLab()
     paintCity(next.city)
   }
   city.value = next.city
@@ -173,10 +264,14 @@ function applyCampaign(next) {
 }
 
 let desired
-async function change(nextCity, buyer) {
+function change(nextCity,buyer) {
+  const active=saving
+  const promise=saveCampaign(nextCity,buyer)
+  if(!active)trackMarket(promise)
+  return promise
+}
+async function saveCampaign(nextCity, buyer) {
   desired = pending = {city: nextCity, persona: buyer}
-  city.value = campaign.city
-  persona.value = campaign.persona
   if (saving) return
   cancel()
   clearResult()
@@ -189,9 +284,14 @@ async function change(nextCity, buyer) {
       pending = null
       const next = await api('campaign', 'PUT', {...selection, revision: campaign.revision})
       applyCampaign(next)
+      if(pending){
+        city.value=pending.city
+        persona.value=pending.persona
+      }
     }
     el('custom').close()
     notify('Campaign updated', 1400)
+    return true
   } catch (error) {
     pending = null
     if (el('custom').open) el('cityError').textContent = error.message
@@ -200,6 +300,8 @@ async function change(nextCity, buyer) {
       el('syncError').hidden = false
     }
   } finally {
+    city.value=campaign.city
+    persona.value=campaign.persona
     desired = null
     saving = false
     controls()
@@ -207,12 +309,12 @@ async function change(nextCity, buyer) {
 }
 
 function confirmCity() {
-  return !draft.trim() ||
+  return product || !draft.trim() ||
     window.confirm('Changing cities clears your custom evidence. Continue?')
 }
 city.onchange = () => {
   const value = city.value
-  city.value = campaign.city
+  if(!value || !product)city.value = campaign.city
   if (!confirmCity()) return
   if (value) return change(value, desired?.persona || campaign.persona)
   el('cityError').textContent = el('cityInput').value = ''
@@ -221,7 +323,7 @@ city.onchange = () => {
 el('dismiss').onclick = () => el('custom').close()
 el('customForm').onsubmit = event => {
   event.preventDefault()
-  const value = el('cityInput').value.trim().normalize('NFC')
+  const value = el('cityInput').value.trim().replace(/\s+/g,' ').normalize('NFC')
   if (!/^\p{L}[\p{L}\p{M}]*(?:[ -]\p{L}[\p{L}\p{M}]*)*$/u.test(value) ||
       [...value].length < 2 || [...value].length > 48) {
     el('cityError').textContent = 'Use 2–48 letters, single spaces or hyphens.'
@@ -259,7 +361,10 @@ el('analysis').onsubmit = async event => {
         data.run !== campaign.run || data.submission !== submission || data.validation !== 'passed') {
       throw new Error('Analysis no longer matches this campaign. Reload and retry.')
     }
-    showResult(el('result'), data, performance.now() - start)
+    analysis={data,elapsed:performance.now()-start,text:input.value,at:new Date().toLocaleTimeString()}
+    keep('labHistory',[analysis,...(restore('labHistory')||[])].slice(0,5))
+    recent()
+    showResult(el('result'), data, analysis.elapsed)
   } catch (error) {
     if (controller !== running) return
     el('error').textContent = error.name === 'TimeoutError' ? 'Request timed out. Try again.' :
@@ -273,7 +378,7 @@ el('analysis').onsubmit = async event => {
 
 window.addEventListener('pagehide', cancel)
 window.addEventListener('beforeunload', event => {
-  if (draft.trim()) {
+  if (!product && draft.trim()) {
     event.preventDefault()
     event.returnValue = true
   }

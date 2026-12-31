@@ -32,18 +32,23 @@
         <h1><span id="cityTitle">{{ campaign.city }}</span><small>Office lunch expansion</small></h1>
         <p>{{ icon('target',19) }}<span><span class="target">Target</span> <b>20 qualified companies</b> in <b>30 days</b></span></p>
         <div class="choices">
-          <label class="picker">{{ icon('pin',17) }}<select name="city" id="city" aria-label="Campaign city">
+          <label class="picker">{{ icon('pin',17) }}<select autocomplete="off" name="city" id="city" aria-label="Campaign city">
             {% for city in cities %}<option {{ 'selected' if city == campaign.city }}>{{ city }}</option>{% endfor %}
             {% if campaign.city not in cities %}<option data-custom selected>{{ campaign.city }}</option>{% endif %}
             <option value="">Custom city…</option>
           </select>{{ icon('down',15) }}</label>
-          <label class="picker">{{ icon('brief',17) }}<select name="persona" id="persona" aria-label="Buyer persona">
+          <label class="picker">{{ icon('brief',17) }}<select autocomplete="off" name="persona" id="persona" aria-label="Buyer persona">
             {% for role in personas %}<option {{ 'selected' if role == campaign.persona }}>{{ role }}</option>{% endfor %}
           </select>{{ icon('down',15) }}</label>
         </div>
         <p id="syncError" role="alert" hidden></p>
       </div>
     </section>
+{% if request.state.tab is defined %}
+<link rel="stylesheet" href="/static/css/targets.css">
+<section class="panel" id="target95" aria-label="Campaign workspace"><p>Reading local campaign…</p></section>
+<script type="module" src="/static/js/targets.js"></script>
+{% endif %}
     <section class="panel pipeline" aria-labelledby="pipeline-title">
       <div class="pipeline-label">
         <h2 id="pipeline-title">Growth pipeline</h2><span>Preview · no live activity</span>
@@ -60,6 +65,16 @@
       </details>
     </section>
     <div class="work">
+      {% if request.state.tab is defined %}
+      <section id="overviewActions" class="panel">
+        <h2>Campaign priorities</h2>
+        <p id="coverage" role="status">Checking saved research…</p>
+        <p id="nextAction"></p>
+        <p>Assessment mode · Research spending and sending are off. Practice activity contributes zero qualified companies.</p>
+        <a href="/research">Review regional evidence →</a>
+        <a href="#lab">Analyse a sample →</a>
+      </section>
+      {% endif %}
       <section id="lab" class="panel" aria-labelledby="lab-title">
         <div class="heading"><h2 id="lab-title">{{ icon('lab',23) }}AI Intelligence Lab</h2><span class="tag model">{{ icon("flask",15) }}Synthetic test</span></div>
         <p>Review fictional evidence for <strong id="activeBuyer">{{ campaign.persona }}</strong>.</p>
@@ -80,6 +95,7 @@
         </form>
         <p role="alert" id="error" hidden></p>
         <div class="skeleton" hidden role="status">Running local analysis…</div>
+        {% if request.state.tab is defined %}<details id="labHistory" hidden><summary>Recent analyses · current campaign</summary></details>{% endif %}
         <section id="result" aria-label="Analysis result" tabindex="-1" hidden></section>
       </section>
       <section id="health" class="panel" aria-labelledby="health-title">
