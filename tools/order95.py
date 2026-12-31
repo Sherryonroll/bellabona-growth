@@ -1,8 +1,10 @@
 """Prepare a scoped order without opening a grant or connecting to a provider."""
 from uuid import UUID, uuid4
-from app.research import area_market, lead_permit, lead_worker, store
+from app.research import area_market, lead_permit, store
 from tools.targeting import require, stamp
 from tools.municipalities import resolve
+
+POLICY="employer-discovery-v1"
 
 
 def configuration(order,sector):
@@ -10,49 +12,69 @@ def configuration(order,sector):
     towns=order["area"][1:]
     n=order["target"]
     geo=order["municipality"]
+    slots=max(n,2 if order["language"]=="de+en" else 1)
     return lead_permit.Config(city=geo["local"] if geo["disambiguated"] else p["city"],municipalities=towns,scope="municipalities" if towns else "core",
         radius=p["radius"] if p["area"]=="Bounded towns" else 25,
-        persona=p["persona"],commercial=True,target=n,pool_limit=n,minimum=p["minimum"],maximum=p["maximum"] or None,
-        grant_id=order["id"],provider="tavily",sector=sector,limit=order["cap"],locale=order["language"],
-        hiring_days=min(180,p["freshness"] or 60),move_days=p["freshness"] or 365,discovery_requests=n,
-        resolution_requests=0,priority_ceiling=2,standard_ceiling=2)
+        persona=p["persona"],commercial=True,target=n,pool_limit=10,minimum=p["minimum"],maximum=p["maximum"] or None,
+        grant_id=order["id"],provider="tavily",sector=sector,limit=4*slots,locale=order["language"],
+        hiring_days=min(180,p["freshness"] or 60),move_days=p["freshness"] or 365,discovery_requests=slots,
+        resolution_requests=0)
+
+
+SECTORS={
+    "Technology":("Softwareunternehmen","software company"),
+    "Manufacturing":("Industrieunternehmen","manufacturing company"),
+    "Logistics":("Logistikunternehmen","logistics company"),
+    "Services":("Unternehmensberatung","consulting firm"),
+    "Finance":("Finanzdienstleister","financial services"),
+    "Healthcare":("Gesundheitsunternehmen","healthcare company"),
+    "All":("Unternehmen","company"),
+}
 
 
 def terms(cfg,order):
-    """Use the same bounded queries for review and dispatch."""
+    """Discover workplaces first. Keep size and buyer constraints in the signed profile."""
     geo=order["municipality"]
-    for i,base in enumerate(lead_worker.terms(cfg)):
-        en=cfg.locale=="en" or cfg.locale=="de+en" and i%2
-        place=base.split('"')[1]
-        if place in (cfg.city,geo["city"]) and not en:place=geo["local"]
+    languages=(0,1) if cfg.locale=="de+en" else (int(cfg.locale=="en"),)
+    for i in range(cfg.discovery_requests):
+        en=languages[i%len(languages)]
+        variant=i//len(languages)
+        place=cfg.city if en else geo["local"]
         if geo["disambiguated"]:place+=" "+geo["district"]
-        size=str(cfg.minimum)+("–"+str(cfg.maximum) if cfg.maximum else "+")
-        people="local employees" if en else "Mitarbeiter am Standort"
-        yield f'"{place}" {base.split(chr(34),2)[2].strip()} {size} {people} {cfg.persona}'
+        if order["profile"]["area"]=="Selected towns" and i==0:
+            place+='" OR "'+'" OR "'.join(cfg.municipalities)
+        elif cfg.municipalities and variant:
+            place=cfg.municipalities[(variant-1)%len(cfg.municipalities)]
+        clue=(("Standort","office"),("Kontakt","headquarters"),("Niederlassung","branch"))[variant][en]
+        yield f'"{place}" {SECTORS[cfg.sector][en]} {clue}'
 
 
 def specification(p,cmd,ident):
     city=p["city"]
-    n,minutes,cap=cmd["target"],cmd["minutes"],cmd["cap"]
+    n,minutes=cmd["target"],cmd["minutes"]
     require(type(n)==int and 1<=n<=3 and type(minutes)==int and 1<=minutes<=10 and
-            type(cap)==int and 1<=cap<=15 and cmd["purpose"] in ("Discovery","Refresh","Missing fields")
+            "cap" not in cmd and cmd["purpose"] in ("Discovery","Refresh","Missing fields")
             and cmd["language"] in ("de+en","de","en") and not p["practice"],
-            "Choose up to 3 companies, 15 credits and 10 minutes.")
+            "Choose 1–3 companies and 1–10 minutes. Refresh outdated credit settings.")
     require(p["minimum"]>=50 and not (0<p["maximum"]<50),"Set the minimum local staff to at least 50 in Targeting.")
     location=resolve(city)
     require(location["city"]==city,"Confirm the canonical market before review.")
     require(city=="Nuremberg" or p["area"]=="Core city","Only core-city research is prepared here.")
     towns=list(area_market.market(city,p["radius"] if p["area"]=="Bounded towns" else 25)) if p["area"]!="Core city" else []
+    if p["area"]=="Selected towns":
+        require(p.get("towns") and set(p["towns"])<=set(towns),"Select reviewed towns only.")
+        towns=list(p["towns"])
     sectors=[{"Professional services":"Services","Financial services":"Finance"}.get(s,s) for s in p["industries"]] or ["All"]
     require(len(set(sectors))==len(sectors))
     order=dict(id=ident,profile=p,target=n,purpose=cmd["purpose"],language=cmd["language"],minutes=minutes,
-               cap=cap,area=[location["local"]]+towns,sectors=sectors,municipality=location)
+               area=[location["local"]]+towns,sectors=sectors,municipality=location)
     queries=[q for sector in sectors for q in terms(configuration(order,sector),order)] if cmd["purpose"]=="Discovery" else []
-    return dict(order,queries=queries,estimated=len(queries)+2*n)
+    # One basic search per planned query, plus two initial evidence checks per employer.
+    return dict(order,queries=queries,estimated=len(queries)+2*n if queries else 0)
 
 
 def plan(ws,p,cmd,count,actor):
-    return dict(specification(p,cmd,str(uuid4())),cache=count,operator=actor,at=stamp(),workspace=ws,policy="9A.5.1")
+    return dict(specification(p,cmd,str(uuid4())),cache=count,operator=actor,at=stamp(),workspace=ws,policy=POLICY)
 
 
 def matches(cfg,order,seconds,available):

@@ -17,6 +17,18 @@ const button=(name,action,primary=false)=>{
   const b=make('button',name,primary?'':'secondary')
   b.type='button'; b.onclick=action;return b
 }
+function reviewChange(message){
+  // The launcher dismisses JavaScript confirm(). A modal HTML decision stays on the page.
+  return new Promise(resolve=>{
+    const dialog=make('dialog')
+    dialog.setAttribute('aria-label','Review change')
+    dialog.append(note(message),group(button('Cancel',()=>dialog.close('cancel')),
+      button('Confirm change',()=>{dialog.close('ok');resolve(true)},true)))
+    dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='ok')}
+    document.body.append(dialog)
+    dialog.showModal()
+  })
+}
 function fold(name,open=false){
   const box=make('details')
   box.open=open;box.append(make('summary',name));return box
@@ -39,19 +51,20 @@ const grid=(...children)=>{const box=group(...children);box.className='t-grid';r
 const flash=make('p',null,'t-flash')
 flash.setAttribute('role','status')
 // Protect in-progress edits when switching markets, navigating away or closing a detail.
-const unsaved=()=>root.querySelector('#company95 .t-dirty,#company95 [data-editing]')
+const unsaved=()=>root.querySelector('#company95 .t-dirty,#company95 [data-editing],#pane-ResearchRequired [data-editing]')
 window.addEventListener('beforeunload',event=>{
   if(unsaved()){event.preventDefault();event.returnValue=true}
 })
 root.addEventListener('click',event=>{
   const b=event.target.closest('button')
-  if(!b||!unsaved()||b.dataset.tab||/^Save (message |verification)/.test(b.textContent))return
+  if(!b||!unsaved()||b.dataset.tab||/^(Save (message |verification)|Verify and save workplace)/.test(b.textContent))return
   if(!confirm('Discard unsaved workplace or message edits?')){
     event.preventDefault()
     event.stopImmediatePropagation()
   }else{
     root.querySelector('#company95 .t-dirty')?.remove()
     root.querySelector('#company95 [data-editing]')?.removeAttribute('data-editing')
+    root.querySelectorAll('#pane-ResearchRequired [data-editing]').forEach(n=>n.removeAttribute('data-editing'))
   }
 },true)
 function warn(msg){flash.textContent=msg;flash.scrollIntoView({block:'nearest'})}
@@ -97,9 +110,54 @@ function chips(p){
     (k==='minimum'||k==='area'||k==='radius'&&p.area==='Bounded towns'||k!=='radius'&&String(v)!==String(state.original[k])))
   return group(...all.map(([k,v])=>make('span',(labels[k]||k)+(v===true?'':' · '+(Array.isArray(v)?v.join(', '):v)),'t-chip')))
 }
-const tabs=['Leads','Targeting','Discover','Simulation']
+const tabs=['Leads','Targeting','Discover','Simulation','ResearchRequired']
 let tab=location.hash==='#targets'?'Targeting':tabs.find(n=>location.hash==='#'+n)||'Leads'
 let progressTimer,validationFeedback,runFilter=''
+const running=s=>['Preparing','Awaiting authorization','Ready','Starting','Running','Stopping'].includes(s)
+function monitor(){
+  const o=state.order
+  if(!o||!running(state.live?.state)&&!(leads&&state.live?.state==='Approval required'))return
+  const poll=async()=>{
+    if(state.order!==o)return
+    if(busy){progressTimer=setTimeout(poll,1000);return}
+    if(!busy&&!document.hidden)try{
+      const res=await fetch('/api/v1/targets/progress',{cache:'no-store',signal:AbortSignal.timeout(7000)})
+      if(!res.ok)throw Error()
+      const data=await res.json()
+      if(state.order!==o)return
+      if(busy){progressTimer=setTimeout(poll,1000);return}
+      if(flash.textContent.startsWith("Progress unavailable"))flash.textContent=""
+      if(data.order!==o.id||state.serial!==data.serial||state.revision!==data.revision){
+        warn('Saved campaign changed. Reload this module to synchronize before continuing.')
+        return
+      }
+      const changed=['state','phase','spent','reserved','rawResults','extracted','rejected','screened','added','reason','token','verified','pending'].some(k=>data.live[k]!==state.live[k])
+      state.live=data.live
+      if(changed){
+        if(leads){
+          root.querySelector('#pane-Discover')?.progress?.(data.live)
+          if(!running(data.live.state)&&!state.detail&&(data.live.results?.length||data.live.audit?.length)){
+            const latest=await fetch('/api/v1/targets',{cache:'no-store',signal:AbortSignal.timeout(12000)})
+            if(!latest.ok)throw Error()
+            const projection=await latest.json()
+            if(!busy&&state.order===o&&projection.order?.id===o.id&&projection.serial===state.serial&&!state.detail){
+              state.rows=projection.rows
+              state.queue=projection.queue
+              Object.assign(state.metrics,projection.metrics)
+              root.refreshRows?.()
+            }
+          }
+        }
+        else if((route==='/'||desk)&&!running(data.live.state)&&!unsaved()&&!state.detail){request();return}
+      }
+      if(!running(data.live.state)&&data.live.state!=='Approval required')return
+    }catch{
+      if(state.order===o)flash.textContent='Progress unavailable. Reconnecting… Do not submit a second order.'
+    }
+    if(state.order===o)progressTimer=setTimeout(poll,state.live.state==='Approval required'?3000:1000)
+  }
+  progressTimer=setTimeout(poll,1000)
+}
 function selectTab(name){
   tab=name
   history.replaceState(null,'',location.pathname+location.search+'#'+name)
@@ -113,27 +171,21 @@ function selectTab(name){
 function paint(){
   clearTimeout(progressTimer)
   const p=profile,m=state.metrics
-  if(['Starting','Running','Stopping'].includes(state.live?.state)&&!state.detail&&route!=='/creative'){
-    const poll=()=>{
-      if(!busy&&!document.hidden&&(!leads||['Discover','Leads'].includes(tab))&&!root.contains(document.activeElement))request()
-      else progressTimer=setTimeout(poll,4000)
-    }
-    progressTimer=setTimeout(poll,4000)
-  }
+  monitor()
   if(route==='/'){
     const main=document.querySelector('#main')
     if(main.dataset.revision!==state.revision)return
     document.querySelector('.pipeline-label h2').textContent=p.practice?'Practice pipeline':'Campaign pipeline'
     document.querySelector('.pipeline-label span').textContent=p.practice?'Fictional only':p.city+' · saved evidence'
-    const values=[m.total,m.local,m.identified,m.qualified]
-    const labels=['Discovered','Verified sites','Named buyers','Qualified']
+    const values=[m.discovered,m.local,m.ready,m.qualified]
+    const labels=['Discovered','Verified sites','Outreach ready','Qualified']
     document.querySelectorAll('.pipeline li').forEach((line,i)=>{
       line.querySelector('span').textContent=labels[i];line.querySelector('b').textContent=values[i];line.title=labels[i]
     })
-    document.querySelector('#coverage').textContent=m.local+' verified workplaces from '+m.total+' records. '+m.ready+' ready for outreach review.'
-    document.querySelector('#nextAction').textContent=m.total?'Review evidence holds in Leads. Matching does not establish interest.':'Choose Discover or try an offline simulation.'
+    document.querySelector('#coverage').textContent=m.local+' verified workplaces · '+m.unresolved+' awaiting location evidence · '+m.ready+' ready for outreach review.'
+    document.querySelector('#nextAction').textContent=m.unresolved?'Review pending workplaces in Lead Intelligence → Research Required.':m.total?'Review evidence holds in Leads. Matching does not establish interest.':'Choose Discover or try an offline simulation.'
     const notes=document.querySelectorAll('.stages p')
-    if(notes[0])notes[0].textContent=(m.total-m.local)+' without an accepted local workplace. Named buyers are counted only at verified sites.'
+    if(notes[0])notes[0].textContent=(m.discovered-m.local)+' without an accepted local workplace. '+m.identified+' verified sites have a named buyer.'
     if(notes[1])notes[1].textContent='Qualification needs verified fit, a named buyer and genuine interest. Simulation contributes zero.'
     const select=document.querySelector('#city')
     for(const n of state.markets)if(![...select.options].some(o=>o.value===n))select.add(new Option(n,n),select.options.length-1)
@@ -141,14 +193,14 @@ function paint(){
   const bar=group(title((p.practice?'Fictional practice':'Saved research')+' · '+p.city+' · '+p.persona),small((state.name||'Working profile')+' · '+state.campaignId.slice(0,8)))
   root.replaceChildren(bar,flash)
   if(route==='/creative'){
-    root.append(chips(p),small('Use '+p.city+' campaign · review local copy before rendering. Delivery coverage is unverified.'),button('Use campaign in a new proposal',()=>{
+    root.append(chips(p),small('Use '+p.city+' campaign · review local copy before rendering. Delivery coverage is unverified.'),button('Use campaign in a new proposal',async()=>{
       const form=document.querySelector('#conceptBrief')
       if(!form||form.inert)return warn('Wait for the catalogue and current proposal to finish.')
       const fields=form.elements
       const city=({Nuremberg:'Nürnberg',Munich:'München',Cologne:'Köln','Frankfurt am Main':'Frankfurt'})[p.city]||p.city
       const buyer=['Office Manager','HR Manager','Facilities Manager','Finance Manager'][state.personas.indexOf(p.persona)]
       if(!buyer||![...fields.city.options].some(o=>o.value===city))return warn('This market or buyer is outside the proposal catalogue. No change.')
-      if(!confirm('Replace proposal city, buyer and industry? Existing concepts and artwork are preserved.'))return
+      if(!await reviewChange('Replace proposal city, buyer and industry? Existing concepts and artwork are preserved.'))return
       fields.city.value=city
       fields.buyer.value=buyer
       fields.buyer.dispatchEvent(new Event('change'))
@@ -158,19 +210,19 @@ function paint(){
       document.querySelector('#proposals').open=true
       form.scrollIntoView({block:'center'})
       warn('Review the objective and pain point before generation.'+(industry.length>65?' First selected industry only.':''))
-    }),button('Use campaign in current brief',()=>{
+    }),button('Use campaign in current brief',async()=>{
       const city=document.querySelector('#city'),buyer=document.querySelector('#persona')
       const target=['Office Manager','HR Manager','Facilities Manager','Finance Manager','Managing Director','Procurement'][state.personas.indexOf(p.persona)]
       const match=(el,values)=>[...el.options].find(o=>values.includes(o.value))?.value
       const c=match(city,[p.city,({Nuremberg:'Nürnberg',Munich:'München',Cologne:'Köln','Frankfurt am Main':'Frankfurt'})[p.city]]),b=match(buyer,[p.persona,target])
       if(!c||!b)return warn('This brief catalogue does not support that city or persona. No change.')
-      if(!confirm('Replace city and buyer in the current editable brief? Existing renders stay unchanged.'))return
+      if(!await reviewChange('Replace city and buyer in the current editable brief? Existing renders stay unchanged.'))return
       for(const [el,v] of [[city,c],[buyer,b]]){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}
       warn('Applied city and buyer. Review the hook for '+(p.industries.join(', ')||'all industries')+' before rendering.')
     }))
     return
   }
-  const metrics={total:p.practice?'Fictional':'Saved',matching:'Matching',research:'Need data',excluded:'Excluded',buyers:'Matched buyers',ready:'Ready for review',approved:'Private approvals',qualified:'Genuine qualified'}
+  const metrics={discovered:p.practice?'Fictional':'Discovered',local:'Verified sites',unresolved:'Location pending',matching:'Matching',buyers:'Matched buyers',ready:'Outreach ready',approved:'Private approvals',qualified:'Genuine qualified'}
   const counts=make('div',null,'t-counts')
   for(const [k,v] of Object.entries(metrics)){
     const item=make('div');item.append(make('b',m[k]),small(v));counts.append(item)
@@ -189,10 +241,10 @@ function paint(){
     const navigation=group()
     navigation.classList.add('t-tabs')
     const panes=tabs.map(name=>{
-      const b=button(name,()=>selectTab(name))
+      const b=button(name==='ResearchRequired'?'Research Required':name,()=>selectTab(name))
       const pane=make('section',null,'t-pane')
       pane.id='pane-'+name;pane.dataset.pane=name;b.dataset.tab=name
-      pane.setAttribute('aria-label',name)
+      pane.setAttribute('aria-label',name==='ResearchRequired'?'Research Required':name)
       b.setAttribute('aria-controls',pane.id)
       navigation.append(b)
       return pane
@@ -202,7 +254,13 @@ function paint(){
     content=panes[0]
     bar.append(button('Edit targeting',()=>selectTab('Targeting')))
     content.append(counts,small('Matches meet filters. Qualification requires verified fit, a named buyer and genuine interest.'))
-    if(!m.total)content.append(title('No saved companies here yet'),group(button('Prepare fresh research',()=>selectTab('Discover')),button('Try simulation',()=>selectTab('Simulation'))))
+    researchQueue(panes[4])
+    if(!m.total){
+      const empty=make('div')
+      empty.dataset.empty='true'
+      empty.append(title(m.unresolved?'No verified workplaces yet':'No saved companies here yet'),group(button('Prepare fresh research',()=>selectTab('Discover')),button('Try simulation',()=>selectTab('Simulation'))))
+      content.append(empty)
+    }
     configure(panes[1])
     order(panes[2])
     const sim=panes[3]
@@ -260,9 +318,50 @@ function paint(){
     }
     if(visible.length>limit)results.append(button('Show more',()=>{limit+=30;rows()}))
   }
+  root.refreshRows=()=>{
+    Array.from(counts.querySelectorAll('b')).forEach((el,i)=>{el.textContent=m[Object.keys(metrics)[i]]})
+    if(m.total)content.querySelector('[data-empty]')?.remove()
+    if(leads)researchQueue(root.querySelector('#pane-ResearchRequired'))
+    rows()
+  }
   rows()
   if(state.detail)inspect(detail)
   if(location.hash==='#targets'&&!state.detail)root.scrollIntoView()
+}
+function researchQueue(pane){
+  pane.replaceChildren(title('Research Required · '+state.profile.city),
+    small('These employers have no verified local workplace. They stay out of outreach until the operating site is documented. Human verification uses zero credits.'))
+  if(!state.queue.length)pane.append(note('No unresolved employers in this campaign.'))
+  for(const entry of state.queue){
+    const card=fold(entry.company+' · '+entry.domain)
+    card.append(note(entry.reason),small('Discovered '+entry.checked+' · order '+entry.order.slice(0,8)),
+      small('Evidence still needed · '+entry.missing.join(', ')))
+    if(entry.source)card.append(small('Saved reference · '+entry.source))
+    if(entry.retained.length)card.append(small('Retained evidence · '+entry.retained.join(', ')))
+    if(running(state.live?.state)){
+      card.append(note('Finish or cancel the current research order before verification.'))
+    }else{
+      const address=input('Operating address','')
+      address.field.placeholder='Street and number, postcode and city'
+      const ref=input('Official workplace URL',entry.source||'')
+      const day=input('Date checked','',null,'date')
+      const noteField=input('Workplace evidence','',null,'area')
+      const consent=input('I checked the official company page and confirmed this employer operates a staffed workplace at this address.',false,null,'checkbox')
+      const submit=button('Verify and save workplace',async()=>{
+        if(!consent.read())return warn('Confirm this is an operating site first.')
+        if(!await reviewChange('Save the documented workplace for '+entry.company+'? No outreach or qualification will be triggered.'))return
+        request('workplace',{candidate:entry.id,binding:entry.binding,evidence:{value:address.read(),reference:ref.read(),date:day.read(),excerpt:noteField.read(),confirm:consent.read()}},()=>{
+          runFilter='';filter='All';query=entry.company;detailId=null
+          selectTab('Leads');paint();warn('Workplace saved. Check remaining commercial evidence before outreach.')
+        })
+      },true)
+      const form=make('div')
+      form.append(grid(address,ref,day),noteField,small('Use the official location or contact page. Include the complete address and describe the operating office or facility. A registered seat alone is insufficient.'),consent,submit)
+      form.addEventListener('input',()=>{form.dataset.editing='true'})
+      card.append(form)
+    }
+    pane.append(card)
+  }
 }
 function badge(r){
   return make('strong',r.status,'t-'+(r.ready?'green':r.status==='Research required'?'amber':'red'))
@@ -296,6 +395,7 @@ function configure(container){
   total()
   function apply(recalculate){
     const values=Object.fromEntries(Object.entries(controls).map(([k,l])=>[k,l.read()]))
+    if(values.city!=='Nuremberg')values.area='Core city'
     const w=recalculate?Object.fromEntries(Object.entries(weights).map(([k,l])=>[k,l.read()])):p.weights
     if(recalculate&&total()!==100)return warn('Weights must total 100.')
     request('apply',{profile:{...p,...values,weights:w}},()=>{filter=values.unknown==='Strict'?'Match':values.unknown==='Include for research'?'Match + research':'All'
@@ -332,10 +432,18 @@ function configure(container){
     compare()
   }
   config.append(grid(field('city','Campaign market',[...new Set(['Nuremberg','Leipzig','Hamburg','Berlin','Munich',...state.markets,p.city])]),
-    field('area','Area',['Approved area','Core city','Bounded towns']),field('persona','Target buyer',state.personas),
+    field('area','Area',['Approved area','Core city','Bounded towns',...(p.towns?['Selected towns']:[])]),field('persona','Target buyer',state.personas),
     field('minimum','Minimum local staff'),field('canteen','Catering',['Any',...state.options.canteen.filter(x=>x!=='Contradictory')])),
     checks('industries',state.sectors,'Industries · any selected'),group(field('excludeFull','Exclude only confirmed sufficient service')),
-    advanced,group(button('Apply filters',()=>apply(false),true),button('Clear all filters',()=>request('apply',{profile:{...state.original,minimum:0,city:p.city,persona:p.persona,practice:p.practice,weights:p.weights}})),small('Local only · no credits')),scoring,saved)
+    advanced,group(button('Apply filters',()=>apply(false),true),button('Clear all filters',()=>request('apply',{profile:{...state.original,minimum:0,area:p.city==='Nuremberg'?'Approved area':'Core city',city:p.city,persona:p.persona,practice:p.practice,weights:p.weights}})),small('Local only · no credits')),scoring,saved)
+  const refreshScope=()=>{
+    const core=controls.city.read()!=='Nuremberg'
+    if(core)controls.area.field.value='Core city'
+    for(const option of controls.area.field.options)option.disabled=core&&option.value!=='Core city'
+    controls.radius.field.disabled=core
+  }
+  controls.city.field.onchange=refreshScope
+  refreshScope()
   for(const r of state.rows.filter(r=>r.score!==r.previous.score||r.rank!==r.previous.rank).slice(0,10))
     scoring.append(small(r.company+' · #'+text(r.previous.rank)+' → #'+r.rank+' · '+text(r.previous.score)+' → '+r.score+' points'))
   container.append(config,group(button('View leads · '+state.metrics.matching+' matches',()=>selectTab('Leads')),button('Reset to original assessment',()=>request('reset'))))
@@ -472,7 +580,7 @@ function inspect(box){
       panel.append(resolve)
     }
     panel.append(grid(value,source,ref,date),excerpt,grid(reason,notes),small('Reference ≥ 5 characters. Explain the evidence in at least four words and 20 characters. Give a reason of 10 characters or more, or 24 for conflict resolution.'),
-      button('Save verification',()=>{
+      button('Save verification',async()=>{
         const fields=[value,source,ref,date,excerpt,reason,notes]
         for(const f of fields){f.querySelector('.t-invalid')?.remove();f.field.removeAttribute('aria-invalid')}
         const issue=(field,message)=>{
@@ -493,7 +601,7 @@ function inspect(box){
             /reference/.test(message)?ref:value
           issue(control,message)
         }
-        if(!profile.practice&&!confirm('Record this documented finding against the genuine workplace? This adds a permanent audit entry.'))return
+        if(!profile.practice&&!await reviewChange('Record this documented finding against the genuine workplace? This adds a permanent audit entry.'))return
         update('verify',{evidence:{field:k,value:value.read(),source:source.read(),reference:ref.read(),excerpt:excerpt.read(),reason:reason.read(),date:date.read(),
           notes:notes.read(),scope,persona:persona.read(),resolve:resolve.read()}})
       },true))
@@ -581,7 +689,7 @@ function sequence(box,r,d){
   }
 }
 function order(panel){
-  const o=state.order,live=state.live,p=o?.profile||profile
+  const o=state.order,p=o?.profile||profile
   if(p.practice){
     panel.append(note('Live discovery is isolated from fictional practice.'),button('Return to saved research',()=>request('leave')))
     return
@@ -595,27 +703,50 @@ function order(panel){
   suggest([])
   city.append(suggestions)
   const buyer=input('Research buyer',p.persona,state.personas)
-  const area=input('Geographic area',p.city==='Nuremberg'?p.area:'Core city',['Core city','Approved area','Bounded towns'])
-  const industries=input('Industry',p.industries.join(', ')||'All industries',[...new Set(['All industries',...state.sectors,...(p.industries.length?[p.industries.join(', ')]:[])])])
-  const target=input('Companies',o?.target??3,[1,2,3])
+  const area=input('Geographic area',p.city==='Nuremberg'?p.area:'Core city',['Core city','Selected towns','Bounded towns','Approved area'])
+  area.field.options[1].textContent='Selected surrounding municipalities'
+  area.field.options[2].textContent='Supported radius · whole towns'
+  area.field.options[3].textContent='Approved area · 25 km'
+  const radius=input('Research radius · km',p.radius,null,'number')
+  radius.field.min=1;radius.field.max=25
+  const towns=state.towns.map(v=>input(v,p.towns?.includes(v)||false,null,'checkbox'))
+  const townBox=group(...towns),scopeNote=small('')
+  const industries=input('Industry',p.industries.join(', ')||'All industries',[...new Set(['All industries',state.sectors.join(', '),...state.sectors,...(p.industries.length?[p.industries.join(', ')]:[])])])
+  industries.field.options[1].textContent='All six sectors'
+  const target=input('Companies',o?.target??1,[1,2,3])
   const purpose=input('Evidence scope',o?.purpose||'Discovery',['Discovery','Refresh','Missing fields'])
   const language=input('Source language',o?.language||'de+en',['de+en','de','en'])
-  const cap=input('Maximum credits',o?.cap??15,null,'number'),minutes=input('Time limit · min',o?.minutes??10,null,'number')
+  const minutes=input('Time limit · min',o?.minutes??10,null,'number')
   ;['German and English','German','English'].forEach((label,i)=>language.field.options[i].textContent=label)
-  cap.field.max=15;minutes.field.max=10;cap.field.min=minutes.field.min=1
-  const form=grid(city,buyer,area,industries,target,purpose,language,cap,minutes)
+  minutes.field.max=10;minutes.field.min=1
+  const form=grid(city,buyer,area,industries,target,purpose,language,minutes,radius)
+  form.append(townBox,scopeNote)
+  for(const el of [townBox,scopeNote])el.style.gridColumn='1 / -1'
   const summary=make('div',null,'t-pane'),market=small('')
   const prepare=button('Prepare research order',()=>{
-    const invalid=[cap,minutes].find(f=>!f.field.reportValidity()||!Number.isInteger(f.read()))
-    if(invalid)return warn('Enter whole credits and minutes within the limits.')
+    const invalid=[minutes].find(f=>!f.field.reportValidity()||!Number.isInteger(f.read()))
+    if(invalid)return warn('Enter a whole time limit from 1 to 10 minutes.')
     const next={...p,city:city.read(),persona:buyer.read(),area:area.read(),industries:industries.read()==='All industries'?[]:industries.read().split(', ')}
-    request('plan',{profile:next,target:+target.read(),purpose:purpose.read(),language:language.read(),cap:cap.read(),minutes:minutes.read()})
+    if(next.area==='Selected towns'){
+      next.towns=state.towns.filter((_,i)=>towns[i].read())
+      if(!next.towns.length)return warn('Select a reviewed surrounding municipality or choose Core city.')
+    }else delete next.towns
+    if(next.area==='Bounded towns'){
+      if(!radius.field.reportValidity()||!Number.isInteger(radius.read()))return warn('Enter a whole radius from 1 to 25 km.')
+      next.radius=radius.read()
+    }
+    prepare.disabled=true
+    prepare.textContent='Preparing…'
+    request('plan',{profile:next,target:+target.read(),purpose:purpose.read(),language:language.read(),minutes:minutes.read()}).finally(()=>{prepare.disabled=false;prepare.textContent="Prepare research order"})
   },true)
   let checkId=0,timer
   const readiness=()=>{
-    const core=city.read().trim()!=='Nuremberg'
+    const core=!['nuremberg','nürnberg','nuernberg'].includes(city.read().trim().toLowerCase())
     if(core)area.field.value='Core city'
-    area.field.disabled=core
+    for(const option of [...area.field.options].slice(1))option.disabled=core
+    radius.hidden=area.read()!=='Bounded towns'
+    townBox.hidden=area.read()!=='Selected towns'
+    scopeNote.textContent=core?'Core city available. Surrounding towns and radius require verified boundary data, currently available for Nuremberg only. You can validate another municipality as its own campaign.':'The core is included. BKG boundaries cover whole municipalities with a safety buffer, not driving distances or delivery eligibility.'
     prepare.disabled=false
   }
   async function check(search=false){
@@ -641,7 +772,7 @@ function order(panel){
   panel.append(small('Type a German city. Validate first, then open its saved campaign or create one. Preparing applies the proposed criteria. No credits are spent.'),form,
     group(button('Validate city',validate),button('Open or create campaign',()=>request('city',{city:city.read()}))),market,
     small('Municipalities · © Statistisches Bundesamt (Destatis), GV100AD 2025. Core scope requires workplace evidence.'),
-    group(prepare,small('Protected floor 100 · no automatic spending')),summary)
+    group(prepare,small('Prepaid credits only · no automatic spending')),summary)
   let dirty=false
   form.oninput=()=>{
     readiness()
@@ -653,45 +784,97 @@ function order(panel){
     request('invalidate',{order:o.id},readiness)
   }
   if(!o){summary.append(small('Approval required · provider balance unchecked. Prepare an order before the operator check.'));return}
-  const active=['Starting','Running','Stopping'].includes(live.state)
+  let lastSeal
+  panel.progress=live=>{
+  if(dirty)return
+  const active=running(live.state)
   form.inert=active
   prepare.hidden=active
-  summary.append(title(live.state==='Ready'?'Research ready · final approval required':active||['Completed','Failed','Stopped'].includes(live.state)?'Research '+live.state.toLowerCase():live.state),
+  const wasFocused=summary.contains(document.activeElement)?document.activeElement.textContent:null
+  const detailsOpen=summary.querySelector('details:not(.source-audit)')?.open
+  const auditOpen=summary.querySelector('.source-audit')?.open
+  const checked=lastSeal===live.token&&summary.querySelector('input')?.checked
+  lastSeal=live.token
+  summary.replaceChildren()
+  const heading=({'Approval required':'Approval required · awaiting authorization',
+    'Awaiting authorization':'Awaiting authorization · check the Windows prompt',
+    Ready:'Research ready · final approval required',Running:live.phase||'Searching',
+    Starting:'Starting',Completed:'Research completed',Failed:'Research failed',Stopped:'Research stopped'})[live.state]||live.state
+  const label=title(heading)
+  label.setAttribute('role','status')
+  if(state.mockResearch)summary.append(make('strong','Offline test · fictional results and simulated credits'))
+  summary.append(label,
     note([p.city,p.persona,o.target+' requested',industries.read(),o.purpose,language.field.selectedOptions[0].textContent].join(' · ')),
-    note(o.estimated+' estimated credits · '+o.cap+' maximum · '+o.minutes+' min · '+o.cache+' cached records'),
-    small(live.balance!=null?'Balance '+live.balance+' · usable allowance '+live.available+' · checked '+new Date(live.verified).toLocaleString():'Provider balance unverified · no spending available.'))
-  if(live.reason)summary.append(small(live.reason))
-  if(['Approval required','Provider balance unavailable'].includes(live.state)){
-    summary.append(note('Independent approval required. In a second PowerShell at the project root, run the operator check.'),
-      make('code','& .\\private\\S9\\Development\\Review-Discovery.ps1'),small('Enter exits without approval. Only seal an order after confirming separate spending permission and disabled billing.'))
-  }
+    note(o.estimated+' estimated credits · '+o.queries.length+' planned searches + '+(2*o.target)+' estimated evidence checks · actual use may vary · '+o.minutes+' min · '+o.cache+' cached records'),
+    small(live.balance!=null?'Prepaid balance '+live.balance+' · available after receipts and key limits '+live.available+' · checked '+new Date(live.verified).toLocaleString():'Provider balance unverified · no spending available.'))
+  if(live.reason)summary.append(note(live.reason))
   const controls=group(button('Refresh progress',()=>request()))
+  if(live.state==='Approval required'){
+    controls.prepend(button('Verify balance & operator',()=>request('operator',{order:o.id}),true))
+    summary.append(small('Verify the current prepaid balance in the Windows prompt. Only approve with pay-as-you-go and automatic top-ups off. No search until final approval.'))
+  }
   if(live.state==='Ready'){
-    controls.append(button('Approve & start research',()=>{
-      if(!dirty&&confirm('Use up to '+o.cap+' live Tavily credits for this exact '+p.city+' order? No guaranteed matches.'))
-        request('authorize',{order:o.id,confirmation:live.token,confirm:true})
-    },true))
+    const agree=input('I authorize up to '+live.approved+(state.mockResearch?' simulated credits for this exact ':' live Tavily credits for this exact ')+p.city+' order.',!!checked,null,'checkbox')
+    const start=button('Approve & start research',()=>{
+      if(dirty||!agree.read()||busy)return
+      start.disabled=true
+      label.textContent='Starting'
+      request('authorize',{order:o.id,confirmation:live.token,confirm:true}).finally(()=>{
+        if(start.isConnected){label.textContent='Refresh progress to verify the saved decision.';agree.field.checked=false}
+      })
+    },true)
+    start.disabled=!agree.read()
+    agree.field.onchange=()=>{start.disabled=!agree.read()}
+    summary.append(small('Order '+o.id.slice(0,8)+' · expires at '+new Date(live.until*1000).toLocaleTimeString()+' · stop after '+o.target+(o.target===1?' new employer':' new employers')+' with a verified local site. Actual use may exceed the estimate.'),agree)
+    controls.prepend(start)
   }
-  if(active){
-    if(live.state!=='Stopping')controls.append(button('Cancel remaining work',()=>request('cancel',{order:o.id})))
-  }
+  if(['Ready','Starting','Running'].includes(live.state))controls.append(button('Cancel remaining work',()=>request('cancel',{order:o.id})))
+  if(live.unsettled)summary.append(small('The last provider balance predates recent receipts. Available credits include all measured charges.'))
+  else if(live.accountHold||live.keyHold)summary.append(small('Receipt credits missing from provider totals · account '+live.accountHold+' · key '+live.keyHold+'. Already deducted from each applicable limit.'))
+  if(live.pending)summary.append(small('Reservation pending a receipt. Do not retry.'))
   summary.append(controls)
   if(live.results){
-    if(live.results.length){
-      summary.append(note(o.target+' requested · '+live.added+' new workplaces · '+live.rejected+' locations unresolved. Further paid enrichment needs separate approval.'))
-      if(live.evidence?.length||live.added||live.duplicates)summary.append(button('View discovered companies',()=>{
-        filter='All';query='';runFilter=o.id;selectTab('Leads');paint()
-      }))
+    summary.append(note(live.spent+' actual credits · '+live.reserved+' requests reserved'))
+    if(live.discoveryRequests!=null){
+      const searchCost=live.searchCredits??(live.discoveryCredits+live.targetedCredits)
+      summary.append(small('Discovery searches '+live.discoveryRequests+' · Company searches '+live.targetedRequests+' · Search credits '+searchCost+
+        ' · Extractions '+live.extractRequests+' · Extraction credits '+live.extractCredits+(live.usageChecks!=null?' · Balance checks '+live.usageChecks:'')))
     }
-    summary.append(note(live.screened+' candidates · '+live.duplicates+' duplicate employers · '+live.repeatHits+' repeated hits · '+live.results.length+' reviewed · '+live.spent+' measured / '+live.reserved+' reserved credits'))
+    if(live.providerError)summary.append(note([live.providerError.endpoint,'HTTP '+live.providerError.status,live.providerError.response,live.providerError.domain].filter(Boolean).join(' · ')))
+    for(const error of live.candidateErrors||[])summary.append(small([error.domain,error.endpoint,'HTTP '+error.status,error.response,'Saved for review'].join(' · ')))
+    if(!active&&live.extracted)summary.append(button('Open Research Required',()=>selectTab('ResearchRequired')))
+    if(live.audit){
+      const rejected=live.audit.filter(hit=>hit.outcome==='Rejected').length
+      summary.append(title('Discovery results'),
+        note('Discovery searches '+live.searches+' · Raw results '+live.rawResults+' · Repeated hits '+live.repeatHits+' · Rejected hits '+rejected),
+        note('Employers extracted '+live.extracted+' · Duplicates '+live.duplicates+' · Unresolved candidates '+live.rejected+' · New workplaces verified '+live.added),
+        small('Counts cover initial search hits. Several pages can describe one employer. Only verified local workplaces enter the campaign.'))
+      if(live.audit.length){
+        const audit=fold('Review sources and rejection reasons',!!auditOpen)
+        audit.className='source-audit'
+        for(const h of live.audit){
+          const line=note(['Search '+h.search+' · hit '+h.hit,h.domain,h.company,h.outcome,h.reason].filter(Boolean).join(' · '))
+          line.style.overflowWrap='anywhere'
+          audit.append(line)
+        }
+        summary.append(audit)
+      }
+    }
+    if(live.added)summary.append(button('View discovered companies',()=>{
+      filter='All';query='';runFilter=o.id;selectTab('Leads');request()
+    }))
     for(const r of live.results)summary.append(title(r.company),note([r.site,r.status,r.score+' points',r.coverage+'% complete'].join(' · ')),
       small('Missing fields · '+(r.missing.join(', ')||'none')),small(r.source||'Source unresolved'),small('Outstanding checks · '+(r.holds.join(', ')||'none')))
   }
   const advanced=fold('Advanced research details')
-  advanced.append(small('Order '+o.id),note('Tavily · Germany · '+o.area.join(', ')),small('Local staff '+p.minimum+'–'+(p.maximum||'open')+' · '+o.queries.length+' basic searches + up to 2 basic requests per candidate. No retries or advanced searches.'),
-    small('No guaranteed matches. Duplicates, missing evidence and unresolved locations stay separate from the saved publication.'))
+  advanced.append(small('Order '+o.id),note('Tavily · Germany · '+o.area.join(', ')),small('Local staff '+p.minimum+'–'+(p.maximum||'open')+' · '+o.queries.length+' planned search queries. Estimate includes every planned search and two evidence checks per employer. Research can finish early. Missing sites may require additional basic searches and extracts. No automatic paid retries.'),
+    small('Searches focus on workplaces. Staff, industry, canteen and buyer evidence come from the returned sources. Missing commercial evidence stays open for research.'))
   for(const q of o.queries)advanced.append(small(q))
+  advanced.open=!!detailsOpen
   summary.append(advanced)
+  if(wasFocused)Array.from(controls.children).find(b=>b.textContent===wasFocused)?.focus({preventScroll:true})
+  }
+  panel.progress(state.live)
 }
 window.addEventListener('market95',()=>request())
 window.addEventListener('sample95',()=>request('import'))

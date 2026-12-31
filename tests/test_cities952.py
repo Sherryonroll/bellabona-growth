@@ -37,9 +37,9 @@ def test_offline_failure_does_not_hide_inventory(monkeypatch):
 
 def test_binding_and_queries():
     p=dict(t.defaults("Stuttgart",PERSONAS[1]),industries=["Manufacturing"],minimum=110,maximum=320)
-    o=order95.plan("synthetic",p,dict(language="de+en",purpose="Discovery",minutes=10,target=3,cap=15),0,"demo")
+    o=order95.plan("synthetic",p,dict(language="de+en",purpose="Discovery",minutes=10,target=3),0,"demo")
     worker.eligible(o,15)
-    assert all("Stuttgart" in q and "110–320" in q and "HR / People" in q for q in o["queries"])
+    assert all("Stuttgart" in q and "110–320" not in q and "HR / People" not in q for q in o["queries"])
     assert "Industrie" in o["queries"][0] and "manufacturing" in o["queries"][1]
     forged=deepcopy(o)
     forged["municipality"]["ags"]="00000000"
@@ -65,7 +65,7 @@ def test_three_then_eight_and_restart(tmp_path,monkeypatch):
     for row in rows:
         row["missing"]=[k for k in t.REQUIRED if k not in row["fields"]]
     def collect(db,records):
-        o=order95.plan(ws,p,dict(target=3,purpose="Discovery",minutes=10,cap=15,language="de+en"),0,"mock")
+        o=order95.plan(ws,p,dict(target=3,purpose="Discovery",minutes=10,language="de+en"),0,"mock")
         o.update(epoch=db["epoch"],authorize=dict(seal="fixture"))
         db["orders"].append(o)
         worker.path(o).write_text(json.dumps(dict(binding=worker.binding(o),state="Completed",token="fixture",evidence=records)),encoding="utf-8")

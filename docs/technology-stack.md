@@ -12,7 +12,7 @@ Versions below describe the assessment environment or repository locks. A hosted
 | Operator runtime | Windows DPAPI, PowerShell 7.6.9, Node.js 26.15.1, Playwright 1.66.1, Chromium | Protected local state, launcher, browser verification and rendering |
 | Local services | Docker Engine 29.6.2, PostgreSQL 17.12, psycopg 3.2.13 | Separate databases, role restrictions, transactions and queues |
 | Local AI | Ollama 0.40.26, Qwen3 4B | Constrained evidence interpretation, wording comparisons, translation previews and experimental hook suggestions |
-| Research | Python worker, Destatis municipal register and BKG regional adaptation | Offline scope validation. Earlier Tavily retrieval used metered credits. Final dynamic dispatch tested with fixtures |
+| Research | Python worker, Tkinter operator prompt, HTTPX, Destatis municipal register and BKG regional adaptation | Offline city lookup, attended Tavily search and extraction, local receipt reconciliation and manual site review |
 | Voice | Retell client SDK 3.0.5, Willa voice and Tell-1 standard | Hosted English browser role-play previously exercised. Current release tests used doubles and synthetic input |
 | Creative production | Chromium Canvas, FFmpeg and ffprobe from the approved 8.1.2 distribution | Local images, four-card sets, silent video and technical checks |
 | Planner | Cloudflare Pages, Turnstile, Supabase Edge Functions and PostgreSQL | Hosted assessment site and previously verified fictional intake. Local counterpart uses Deno 2.5.6 and postgres.js 3.4.7 |

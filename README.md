@@ -63,8 +63,8 @@ Discovery cannot start a call. Approval cannot send a message. Planner enquiries
 | Outreach | 60 German and English message pairs across the ten employers. All sequences remain held. |
 | Voice | 11 scripted scenarios. A separately consented English role-play was reviewed previously. |
 | Creative | 30 units across ten angles. Ten statics, ten carousels and ten videos await human approval. |
-| Geographic preparation | 10,183 distinct German municipality names resolved offline and produced a default research order. New-city provider execution used mocks in the final integration. |
-| Frozen application checks | 1,120 Python tests, 10 Node checks and 20 browser workflows. These are separate measures with overlapping coverage. |
+| Geographic preparation | 10,183 distinct German municipality names resolved offline and produced a default research order. A Berlin trial identified three employers. None had a verified local workplace. |
+| Final source checks | 1,168 Python tests, 10 Node tests, 86 JavaScript syntax checks and three isolated PostgreSQL exercises passed. See [browser coverage and limitations](docs/testing.md). |
 
 **No employer qualified as a commercial opportunity. No customers were acquired.** A reviewed workplace can still lack a confirmed buyer, suitable meal demand or genuine interest. The score prioritizes research. It does not predict conversion.
 
@@ -107,7 +107,7 @@ The [architecture guide](docs/architecture.md) explains the storage boundaries, 
 | Purpose | Technology | Evidence |
 |---|---|---|
 | Private application and data | Python, FastAPI, Jinja, JavaScript, PostgreSQL, Docker | Local application and transaction tests |
-| Evidence and language | Ollama, Qwen3 4B, Python validation | Local inference. Earlier Tavily research, mock new-city dispatch |
+| Evidence and language | Ollama, Qwen3 4B, Python validation | Local inference, metered Tavily retrieval and offline provider simulations |
 | Voice | Retell browser SDK, English Emma profile | Prior consented role-play. Mock sessions in final testing |
 | Creative | Playwright, Chromium Canvas, FFmpeg and ffprobe | Local renders and media checks |
 | Inbound | Cloudflare Pages, Turnstile, Supabase Edge Functions, Deno and PostgreSQL | Existing public deployment and previously verified hosted receipt |
@@ -141,11 +141,11 @@ This command uses a separately provisioned workspace. The repository copy uses a
 
 ## Privacy and operating limits
 
-The operator checks evidence and approves drafts. Research uses a separate spending approval, a protected reserve and a per-order cap. Interactive voice testing needs explicit consent. Private recordings and decisions stay in restricted storage. No sender, telephone outreach, external calendar or ad publisher is connected. See [privacy and controls](docs/privacy-and-controls.md).
+Research starts only after a Windows operator check and explicit in-app approval of the prepaid allowance. [Lead Intelligence](docs/research.md) keeps unresolved employers in **Research Required**. Verifying a workplace alone does not clear a draft for outreach. Interactive voice testing needs explicit consent. Private recordings and decisions stay in restricted storage. No sender, telephone outreach, external calendar or ad publisher is connected. See [privacy and controls](docs/privacy-and-controls.md).
 
 ## What remains open
 
-Local headcount, canteen coverage and buyer authority need more evidence. Genuine discovery in another city still needs attended acceptance. Commercial use would require an approved deployment, contact permissions, German voice evaluation and real demand validation. Campaign feedback should compare qualified enquiries and cost per qualified company once measurement is authorized.
+Local headcount, canteen coverage and buyer authority need more evidence. The final discovery corrections were tested with simulated provider responses. A new live run remains unverified. Commercial use would require an approved deployment, contact permissions, German voice evaluation and real demand validation. Campaign feedback should compare qualified enquiries and cost per qualified company once measurement is authorized.
 
 ## Author
 

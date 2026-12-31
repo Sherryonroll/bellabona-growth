@@ -11,7 +11,7 @@ Run from the root after installing the dependencies in [Setup](setup.md).
 node --test tests/intake.mjs tests/pipeline.mjs
 ```
 
-The Python suite uses deterministic examples, temporary files and provider doubles. The Node suite covers shared arithmetic, intake rules and pipeline projections. The repository review reproduced **1,120 Python passes and 10 Node passes** with the Windows Python environment and Node 26. The suites count different assertions and cover some of the same behavior.
+The final Windows source review passed **1,168 Python tests**, **10 Node tests** and syntax checks on **86 JavaScript files**. Deterministic fixtures and temporary state cover prepaid reconciliation, usage throttling, duplicate requests, geographic evidence and manual workplace review. Counts cover different checks with some overlap.
 
 ## Standalone browser
 
@@ -29,6 +29,6 @@ The repository review ran `tests.booking_db`, `tests.amend_db` and `tests.bookin
 
 ## Full demonstration and providers
 
-The frozen product evaluation covered **20 distinct Chromium script and argument combinations**, including 11 scripted outcomes and a nine-surface layout sweep at five sizes. These historical figures include UI and integration checks. They do not describe 20 clean-checkout browser tests.
+The prepared product evaluation previously covered 20 Chromium script and argument combinations. The final source review separately ran standalone Chromium and nine integrated script and argument combinations. A test harness resolved prepared local resources and isolated campaign writes. The discovery worker used synthetic employers and simulated provider responses. Checks included approval expiry, cancellation, interrupted writes, restart, city switching, rejection diagnostics, human workplace verification, reload and outreach holds.
 
-The integrated scripts depend on the exact prepared layout, private assets and existing records. Some create fictional local bookings, tasks and render batches. Receipt and history scripts need specific authorization. Never run the whole scripts directory as a generic CI job. The private attended voice and genuine discovery routes require separate acceptance. A mocked transport or a saved recording cannot establish fresh provider success.
+Integrated tests require prepared assets and services. A clean checkout supports the standalone and unit checks above. Avoid running every browser script indiscriminately. Some rely on private state or write test records. Final live discovery and new voice conversations were outside the review.

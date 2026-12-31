@@ -13,7 +13,7 @@ from tools.campaigns import current_order
 
 def order(city="Hamburg",**kwargs):
     p=dict(t.defaults(city),area="Core city",industries=["Technology"])
-    cmd=dict(dict(target=3,language="de+en",minutes=10,cap=15,purpose="Discovery"),**kwargs)
+    cmd=dict(dict(target=3,language="de+en",minutes=10,purpose="Discovery"),**kwargs)
     return dict(order95.plan(str(uuid4()),p,cmd,0,"fixture"),epoch=3)
 
 
@@ -35,7 +35,7 @@ def test_scope_and_order(city):
     assert not current_order(db)
     with pytest.raises(d.Halt):d.eligible(dict(o,queries=["different"]),15)
     with pytest.raises(d.Halt):d.eligible(dict(o,cap=8),15)
-    with pytest.raises(d.Halt):d.eligible(o,14)
+    d.eligible(o,1)
     with pytest.raises(d.Halt):d.eligible(dict(o,authorize={}),15)
 
 
@@ -46,17 +46,17 @@ def test_limits(bad):
 
 
 def test_closed_budget_and_meter():
-    assert d.balance(report(),(435,435),dict(tickets=[]))["available"]==15
-    assert d.balance(report(1),(435,435),dict(tickets=[dict(cost=1)]))["available"]==14
-    assert d.balance(report(),(435,435),dict(tickets=[dict(cost=0)]*15))["available"]==0
+    assert d.balance(report(),(435,435),dict(tickets=[]))["available"]==251
+    assert d.balance(report(1),(435,435),dict(tickets=[dict(cost=1)]))["available"]==250
+    assert d.balance(report(),(435,435),dict(tickets=[dict(cost=0)]*15))["available"]==251
     with pytest.raises(d.Halt):d.balance(report(),(435,435),dict(tickets=[dict(cost=None)]))
     for patch in [dict(paygo_usage=1),dict(paygo_limit=10),dict(auto_recharge=True),dict(current_plan="paid")]:
         data=report()
         data["account"].update(patch)
-        with pytest.raises(Gap):d.balance(data,(435,435),dict(tickets=[]))
+        with pytest.raises(d.Halt):d.balance(data,(435,435),dict(tickets=[]))
     data=report()
     data["key"]["limit"]=840
-    with pytest.raises(Gap):d.balance(data,(435,435),dict(tickets=[]))
+    assert d.balance(data,(435,435),dict(tickets=[]))["available"]==94
 
 
 @pytest.fixture
@@ -87,6 +87,7 @@ def setup(monkeypatch,tmp_path):
         return httpx.Response(200,json=dict(usage=dict(credits=1),results=[row]))
     with Tavily("fixture",transport=httpx.MockTransport(respond),metered=True).client as client:
         w=d.Attended(o,lambda:db,client,(435,435),dict(tickets=[],used={}))
+        w.job["approved"]=251
         yield w,active,requests
 
 
@@ -153,8 +154,7 @@ def test_expiry_and_implementation_change_close_worker(setup,monkeypatch):
 
 
 def test_excess_and_non_discovery_are_preview_only():
-    o=order(cap=6)
-    assert d.inspect_order(o)["state"]=="Insufficient available allowance"
+    with pytest.raises(Problem):order(cap=6)
     for purpose in ("Refresh","Missing fields"):
         o=order(purpose=purpose)
         assert not o["queries"]

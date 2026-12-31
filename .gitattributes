@@ -20,3 +20,6 @@
 /tools/gv100.json -text
 *.woff2 binary
 *.png binary
+/tools/employer_discovery.py text eol=lf
+/tools/research_review.py text eol=lf
+/tools/research_prompt.py text eol=lf

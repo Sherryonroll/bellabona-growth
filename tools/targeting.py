@@ -57,7 +57,14 @@ def defaults(city="Nuremberg",persona=PERSONAS[0],practice=False):
 
 
 def profile(p):
-    require(isinstance(p,dict) and p.keys()==defaults().keys())
+    require(isinstance(p,dict) and p.keys()-{"towns"}==defaults().keys())
+    if p.get("area")=="Selected towns":
+        towns=p.get("towns")
+        require(p["city"]=="Nuremberg" and type(towns)==list and towns and
+                all(isinstance(v,str) for v in towns) and len(set(towns))==len(towns)
+                and set(towns)<=area_market.market("Nuremberg",25).keys(),
+                "Select at least one reviewed surrounding municipality.")
+    else:p.pop("towns",None)
     sel=Selection(city=p["city"], persona=p["persona"])
     p.update(sel.model_dump())
     for name,value in defaults().items():
@@ -67,7 +74,7 @@ def profile(p):
             require(0<=v<=dict(radius=25,coverage=100,score=100,freshness=365).get(name,10000000))
     require(p["radius"]>=1 and (not p["maximum"] or p["maximum"]>=p["minimum"])
             and (not p["globalMax"] or p["globalMax"]>=p["globalMin"]), "Check the employee ranges and radius.")
-    require(p["area"] in ["Core city","Approved area","Bounded towns"] and
+    require(p["area"] in ["Core city","Approved area","Bounded towns","Selected towns"] and
             (p["area"]!="Bounded towns" or p["city"]=="Nuremberg") and
             p["unknown"] in ["Research","Strict","Include for research"] and
             p["pattern"] in ["Any"]+OPTIONS["pattern"] and p["canteen"] in ["Any"]+CANTEENS and
@@ -284,12 +291,14 @@ def evaluate(r,p,events):
     score=max(0,round(sum(components.values())+points.get("caution",0)))
     if full or incumbent and not gap or "incumbent" in points and not gap or any(e.get("direction")=="caution" for e in r.get("current",[])):
         score=min(score,35)
-    if not touched and not new and p["persona"]==PERSONAS[0] and p["weights"]==WEIGHTS:score=r["score"]
+    if not touched and not new and not r.get("attended_discovery") and p["persona"]==PERSONAS[0] and p["weights"]==WEIGHTS:score=r["score"]
     no,unknown=[],[]
     def test(active,known,match,label):
         if active and not (known and match):(no if known else unknown).append(label)
-    test(True,local, p["area"]=="Approved area" or r.get("geography")=="City" or p["area"]=="Bounded towns" and any(
-        t in str(get("address")) for t in area_market.market(p["city"],p["radius"])),"Geographic scope")
+    towns=p.get("towns",[]) if p["area"]=="Selected towns" else (
+        area_market.market(p["city"],p["radius"]) if p["area"]=="Bounded towns" else {})
+    nearby=any(re.search(r"\b\d{5}\s+"+re.escape(town)+r"\s*$",str(get("address")),re.I) for town in towns)
+    test(True,local,p["area"]=="Approved area" or r.get("geography")=="City" or nearby,"Geographic scope")
     for low,high,a,b,label in [(lo,hi,p["minimum"],p["maximum"],"Local staff"),
                                (get("global"),get("global"),p["globalMin"],p["globalMax"],"Company staff")]:
         test(a,low and (low>=a or high and high<a),low and low>=a,label+" minimum")

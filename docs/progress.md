@@ -1,5 +1,5 @@
 # Assessment status
 
-The operator workflow is frozen for private evaluation. [Reported results](../README.md) describe the saved workplace assessment, prepared demonstration system and simulated provider checks. [Testing instructions](testing.md) identify what can be repeated from this checkout.
+Development is frozen for assessment. [Reported results](../README.md) separate the saved workplace assessment from offline verification. A metered Berlin trial found three employers and verified no workplaces. A provider usage check interrupted the trial. Its historical HTTP status was unavailable.
 
-Source review reproduced the Python and Node checks, the standalone browser workflow and three isolated database suites. Fresh paid discovery, voice conversations, public form submissions, campaign publishing and commercial outreach were outside this review. A prepared operator environment remains necessary for the complete walkthrough.
+The final source review covered the Python and Node suites, JavaScript syntax, startup, isolated browser workflows and three disposable PostgreSQL exercises. [Testing instructions](testing.md) explain the environments. Discovery and recovery tests used provider doubles. No new paid research, voice conversation, production submission or outreach was performed. No genuine qualification is claimed.

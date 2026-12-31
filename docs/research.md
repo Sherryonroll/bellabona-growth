@@ -14,7 +14,11 @@ Core-city discovery requires workplace evidence, five postal digits and an expli
 
 ## Evidence lifecycle
 
-The attended worker retains an order reference, time and field evidence for accepted observations. A repeat can add evidence to an existing workplace. Unresolved locations remain in the order review. Human verification is auditable and cannot lift suppression. Refresh and missing-field requests remain previews without an independently reviewed source list.
+The [discovery worker](../tools/discovery951.py) searches by city, sector and a simple German or English workplace term. Workforce and buyer constraints apply during evaluation. The [employer screen](../tools/employer_discovery.py) separates raw results, repeated hits, extracted employers and rejection reasons. The worker reuses reviewed evidence, prioritizes official location, contact and imprint pages, and skips machine files such as `llms.txt`.
+
+**Research Required** retains named employers with unresolved sites, including interrupted reviews. An operator can record a dated company-domain HTTPS source, a complete local address and supporting text confirming a staffed workplace. A registered seat alone is insufficient. A manual decision is stored separately from the original order. No provider search is needed for this step.
+
+Verified sites enter the saved city inventory. Overview, Lead Intelligence and Outreach Studio use the same campaign. New observations use the active scoring weights. Missing evidence stays visible and can block outreach. Neither a score nor a verified site establishes genuine interest. Refresh and missing-field requests remain previews without an independently reviewed source list.
 
 ## Data attribution
 

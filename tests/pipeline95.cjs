@@ -47,6 +47,7 @@ run('check',async(p,c,o)=>{
   await go('/creative')
   await p.waitForFunction(()=>document.querySelector('#conceptBrief [name=city]')?.options.length>1)
   await button('Use campaign in a new proposal').click()
+  await p.getByRole('button',{name:'Confirm change'}).click()
   assert.equal(await p.inputValue('#conceptBrief [name=industry]'),'Logistics')
   assert.equal(await p.inputValue('#conceptBrief [name=city]'),'Nürnberg')
   await go('/research')

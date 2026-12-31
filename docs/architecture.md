@@ -50,12 +50,13 @@ flowchart LR
   D -.-> E[Metered discovery]
   E --> F{Workplace verified?}
   F -->|Yes| G[City inventory]
-  F -->|Unresolved| H[Order review]
+  F -->|Unresolved| H[Research Required]
+  H -->|Documented human verification| G
   G --> I[Scoring and evidence holds]
   I --> J[Private draft review]
 ```
 
-The [order specification](../tools/order95.py) fixes the scope, buyer, search terms and ceilings. The [attended worker](../tools/discovery951.py) compares that specification with the exact approval and source fingerprint. It reserves before each basic request and records partial results. A separate historical PostgreSQL grant queue does not authorize these orders. The offline exercise has its own synthetic input and never spends research credits.
+The [order specification](../tools/order95.py) records the market, buyer, search terms, employer count and time limit. [Operator review](../tools/research_review.py) checks the source fingerprint and reconciles prior receipts before the two approval steps. The [attended worker](../tools/discovery951.py) reserves each request before dispatch and checkpoints the outcome. The dashboard refreshes progress automatically. A separate historical PostgreSQL grant queue cannot authorize these orders. Offline simulation uses synthetic input and consumes no provider credits.
 
 ## What AI does
 

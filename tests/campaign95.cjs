@@ -34,7 +34,7 @@ run('check',async(p,c,o)=>{
  await op('Save current profile')
  await hit('Discover')
  await op('Prepare research order')
- await find('Protected floor')
+ await find('Prepaid credits only')
  await shot('Order')
  await hit('Simulation')
  await op('Offline simulation · five cases')

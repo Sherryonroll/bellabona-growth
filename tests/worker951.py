@@ -47,7 +47,8 @@ def exercise(c):
                 return
             with d.Tavily("fixture",transport=httpx.MockTransport(reply),metered=True).client as client:
                 worker=d.Attended(order,lambda:c.read(ws),client,(435,435),dict(tickets=[],used={}))
-                d.eligible(order,worker.meter())
+                worker.job["approved"]=worker.meter()
+                d.eligible(order,worker.job["approved"])
                 worker.wait()
                 assert count==worker.job["spent"]
             return
@@ -56,6 +57,10 @@ def exercise(c):
 
 if __name__=="__main__":
     assert os.environ["GROWTH_ISOLATED_TEST"]=="1"
+    if os.getenv("GROWTH_TEST_HOTFIX")=="1":
+        from tests.discovery_hotfix import main as run_hotfix
+        run_hotfix()
+        raise SystemExit
     configure()
     from tools import discovery951 as d, campaigns
     with TemporaryDirectory() as directory:

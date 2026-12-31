@@ -15,6 +15,7 @@ from app.outreach import bilingual, generate, portfolio
 from app.voice.archive import dpapi, write_private
 from tools import targeting as t, municipalities, city_records
 from tools.targeting import key, require, stamp
+from tools.order95 import POLICY
 
 
 def draft_step(op, body, p, lead, fields, versions, binding, actor):
@@ -114,7 +115,7 @@ def saved_sequence(session,p,row):
 
 def current_order(db):
     last=db["orders"][-1] if db["orders"] else None
-    if (last and last.get("policy")=="9A.5.1" and last["epoch"]==db["epoch"] and last["profile"]==db["active"]
+    if (last and last.get("policy")==POLICY and last["epoch"]==db["epoch"] and last["profile"]==db["active"]
             and not last.get("invalidated")):
         return last
 
@@ -154,11 +155,18 @@ class Campaigns:
         db["version"]+=1
         write_private(self.path(db["workspace"]),json.dumps(db,default=str).encode())
 
+    def progress(self,order):
+        from tools.discovery951 import binding, inspect_order
+        status=inspect_order(order,self.test)
+        ident,message=getattr(self,"checking",(None,None))
+        if ident==binding(order) and status["state"]=="Approval required" and "binding" not in status:
+            return dict(state="Failed",reason=message) if message else dict(state="Preparing")
+        return status
+
     def idle(self,db):
-        from tools.discovery951 import inspect_order
         order=current_order(db)
-        if order and order.get("authorize"):
-            require(inspect_order(order,self.test)["state"] in ("Stopped","Completed","Failed"),
+        if order:
+            require(self.progress(order)["state"] not in ("Preparing","Awaiting authorization","Ready","Starting","Running","Stopping"),
                     "Stop or finish live research before changing the market or order.")
 
     @staticmethod
@@ -244,22 +252,34 @@ class Campaigns:
                 if op=="rename":del profiles[old]
                 if op=="save" or op=="rename" and db["name"]==old:db["name"]=name
                 profiles[name]=dict(profile=source,updated=stamp())
-            elif op in ("authorize","cancel","invalidate"):
+            elif op in ("operator","authorize","cancel","invalidate"):
                 from tools.discovery951 import inspect_order
                 order=current_order(db)
                 require(order and order["id"]==cmd["order"] and not p["practice"],"Review a new research order.")
                 status=inspect_order(order,self.test)
-                if op=="authorize":
+                if op=="operator":
+                    from tools.research_review import begin
+                    require(self.progress(order)["state"]=="Approval required" and not order.get("authorize")
+                            and order["purpose"]=="Discovery","Review a fresh discovery order first.")
+                    begin(self,order)
+                elif op=="authorize":
                     require(not order.get("authorize") and not self.test and status["state"]=="Ready"
                             and status["token"]==cmd.get("confirmation") and cmd.get("confirm") is True,
-                            "Approval expired or unavailable. Check the operator window.")
+                            "Approval expired or unavailable. Refresh progress before starting a new review.")
                     order["authorize"]=dict(operator=actor,at=stamp(),seal=status["token"])
                 elif op=="cancel":
-                    require(order.get("authorize") and not order.get("cancel"))
+                    require(status["state"] in ("Ready","Starting","Running") and not order.get("cancel"))
                     order["cancel"]=dict(operator=actor,at=stamp())
                 else:
                     self.idle(db)
                     order["invalidated"]=stamp()
+            elif op=="workplace":
+                self.idle(db)
+                require(not p["practice"],"Choose a saved campaign.")
+                candidates=city_records.queue(db,ws,p["city"],rows)
+                entry=next((r for r in candidates if r["id"]==cmd["candidate"]),None)
+                require(entry and entry["binding"]==cmd.get("binding"),"Evidence changed. Reload the research queue.")
+                city_records.verify_candidate(db,ws,entry,cmd["evidence"],actor)
             elif op=="plan":
                 from tools.order95 import plan
                 self.idle(db)
@@ -294,7 +314,7 @@ class Campaigns:
                     record["events"].append(evidence)
                 else:
                     draft_step(op,cmd,p,item,fields,record["versions"],item["binding"],actor)
-            if op not in ("view","detail"):
+            if op not in ("view","detail","operator"):
                 rows,scope=self.source(ws,db,p)
                 items=rank(rows,p,db,scope)
                 self.save(db)
@@ -302,12 +322,15 @@ class Campaigns:
                     session.update(Change(city=p["city"],persona=p["persona"],revision=session.campaign.revision))
             from tools.discovery951 import inspect_order
             order=current_order(db)
-            status=inspect_order(order,self.test) if order else None
+            status=self.progress(order) if order else None
             saved=sorted({v["profile"]["city"] for v in db.get("campaigns",{}).values() if not v["profile"]["practice"]}|{"Nuremberg","Leipzig"})
-            return dict(campaignId=key([ws,p["city"],p["practice"]])[:12],markets=saved,serial=db["version"],revision=session.campaign.revision,profile=p,name=db["name"],profiles=db["profiles"],
-                        rows=items,detail=detail,metrics=metrics(items),operator=actor,original=t.defaults(),personas=PERSONAS,
+            pending=[] if p["practice"] else city_records.queue(db,ws,p["city"],rows)
+            counts=metrics(items)
+            counts.update(discovered=counts["total"]+len(pending),unresolved=len(pending))
+            return dict(queue=pending,campaignId=key([ws,p["city"],p["practice"]])[:12],markets=saved,serial=db["version"],revision=session.campaign.revision,profile=p,name=db["name"],profiles=db["profiles"],
+                        rows=items,detail=detail,metrics=counts,operator=actor,original=t.defaults(),personas=PERSONAS,
                         sectors=list(t.SECTORS),categories=t.CATEGORIES,signals=t.SIGNALS,sources=t.SOURCES,options=t.OPTIONS,
-                        order=order,live=status)
+                        mockResearch=bool(os.getenv("GROWTH_ISOLATED_TEST")),towns=list(t.area_market.market("Nuremberg",25)),order=order,live=status)
 
 
 def attach(app,access):
@@ -334,6 +357,16 @@ def attach(app,access):
             db=campaigns.read(session.workspace)
             choices={m["profile"]["city"] for m in db.get("campaigns",{}).values()}|{"Nuremberg","Leipzig","Hamburg"}
             return {city:len(campaigns.source(session.workspace,db,t.defaults(city))[0]) for city in choices}
+
+    @app.get("/api/v1/targets/progress")
+    def progress(request:Request):
+        session=request.state.session
+        with campaigns.lock:
+            session.verify(session.campaign.revision)
+            db=campaigns.read(session.workspace)
+            order=current_order(db)
+            return dict(order=order["id"] if order else None,serial=db["version"],
+                        revision=session.campaign.revision,live=campaigns.progress(order) if order else None)
 
     @app.get("/api/v1/targets")
     def current(request:Request):

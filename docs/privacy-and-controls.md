@@ -12,7 +12,11 @@
 
 No email sender, telephone outreach, external calendar, social publisher or ad account is connected. A draft can be approved privately. A booking uses a test calendar. Neither action establishes permission to contact anyone.
 
-The worker reserves credits before dispatch. A small order permits at most three employers, 15 credits and ten minutes, subject to the tighter available allowance and protected 100-credit floor. The independent operator seal expires after three minutes. A separate in-app confirmation is required. Uncertain charges need reconciliation. Do not retry blindly or raise a ceiling to force a result.
+Prepare one to three employers and a one to ten minute limit. The estimate counts planned basic searches plus two initial evidence checks per employer. Company searches and extraction can change actual usage. The approved ceiling can be the entire verified prepaid allowance after key limits and outstanding receipts. Pay-as-you-go and automatic top-ups must be off.
+
+**Verify balance & operator** requests an independent Windows decision. The operator checks the scope and allowance, confirms the billing safeguards and types the order phrase. The seal expires after three minutes. The operator must also accept the amount in Growth OS and select **Approve & start research**.
+
+Each dispatch requires a reservation. The worker debits measured receipts between rate-limited balance checks. Reaching the workplace target, cancellation or timeout stops further work. A candidate rejection with a known cost can leave that employer pending while review continues. Account failures and uncertain charges stop execution. Reconcile the journal before any retry.
 
 An attended voice exercise requires a consenting role-player, separate authorization and microphone, recording and hosted-processing permission. The hosted profile has its own verification, per-attempt limit and shared budget. **End conversation** retains a review. **Withdraw consent and delete** is a separate confirmation. Respect explicit spoken withdrawal immediately. Do not restore or redistribute removed evidence.
 

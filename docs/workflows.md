@@ -8,7 +8,8 @@
 2. Open **Lead Intelligence → Targeting**. Save the original profile before experimenting. Raise the minimum to 300 and choose **Apply filters**. In the reviewed edition this reduced seven preliminary matches to one. Restore 50 before comparing weights.
 3. Open **Scoring weights & ranking comparison**. Keep the sum at 100 and select **Recalculate rankings**. Inspect which employer moved and why.
 4. In **Discover**, enter München. **Validate city** previews the municipality while leaving the active campaign unchanged. **Open or create campaign** selects its saved workspace. Preparing an order applies the proposed criteria instead.
-5. For Stuttgart choose HR, Manufacturing, core city, German and English, three employers, a 15-credit cap and ten minutes. Inspect **Advanced research details** and stop at **Approval required**. The estimate has no guaranteed result. Return to Nuremberg to recover its profile.
+5. For Stuttgart choose HR, Manufacturing, core city, German and English, one employer and ten minutes. Select **Prepare research order**. Inspect **Advanced research details** and stop at **Approval required**. The estimate does not guarantee a result. Return to Nuremberg to recover its profile.
+6. In a saved campaign, open **Lead Intelligence → Research Required**. Inspect the reason and missing evidence for each unresolved employer. Only confirm a staffed workplace with a dated company source. Review the resulting site in Leads and compare Overview with Outreach Studio. Evidence gaps keep the prospect on hold.
 
 ## Turn a gap into a draft
 
